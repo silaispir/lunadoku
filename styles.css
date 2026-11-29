@@ -214,3 +214,24 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 @keyframes spin-in { from { transform: scale(0) rotate(-200deg); } }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 10px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+
+/* --- Ay Bölgeleri */
+.btn.lilac { background: #b99cf0; color: #fff; text-shadow: 2px 2px 0 #8a6fc4; }
+.row-btns { display: flex; gap: 0; }
+.row-btns .btn { flex: 1; font-size: 16px; }
+.rules { padding: 0 6px; line-height: 1.35; }
+.rboard {
+  --n: 5; display: grid; grid-template-columns: repeat(var(--n), 1fr); width: min(100%, 440px); aspect-ratio: 1;
+  background: var(--ink); padding: 3px; gap: 0;
+}
+.rcell {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  border: 0 solid var(--ink); outline: 1px solid #5c409e22; outline-offset: -1px;
+}
+.rcell .x { font-size: calc(170px / var(--n)); color: #5c409e88; font-weight: 700; line-height: 1; }
+.rcell.auto .x { color: #5c409e33; }
+.rcell img { width: 86%; height: 86%; }
+.rcell.pop img { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+.rcell.wrong { animation: shake .4s; background: #ff8fa8 !important; }
+.rcell.glow { animation: glow .7s ease-out; }
+.rcell.hinted img { animation: spin-in .6s cubic-bezier(.3, 1.4, .5, 1); }

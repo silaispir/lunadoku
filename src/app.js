@@ -6,10 +6,12 @@ import {
 } from "./levels.js";
 import { COIN, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
 import { play, setSound } from "./audio.js";
+import { R_LEVEL_COUNT, R_WORLDS, blockedBy, isRegionUnlocked, regionLevel, rWorldOf } from "./regions.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const SAVE_KEY = "lunadoku.save.v1";
+let mode = "sudoku"; // which game the win/lose modals belong to
 
 // --- images
 const IMG = {
@@ -36,14 +38,15 @@ setSound(save.sound);
 function show(id) {
   $$(".screen").forEach((s) => (s.hidden = s.id !== id));
   $$(".modal").forEach((m) => (m.hidden = true));
-  ({ home: renderHome, map: renderMap, stickers: renderStickers }[id] || (() => {}))();
+  ({ home: renderHome, map: renderMap, rmap: renderRMap, stickers: renderStickers }[id] || (() => {}))();
   updateCoins();
 }
 document.addEventListener("click", (e) => {
   const go = e.target.closest("[data-go]");
   if (go) {
     play("tap");
-    show(go.dataset.go);
+    // modal "Bölümler" buttons go back to the map of the mode being played
+    show(go.dataset.go === "map" && go.closest(".modal") && mode === "regions" ? "rmap" : go.dataset.go);
   }
 });
 
@@ -74,9 +77,10 @@ function renderHome() {
   const cleared = clearedCount(save);
   const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
   $("#progress-text").textContent = cleared
-    ? `${cleared}/${LEVEL_COUNT} bölüm · ${stars} yıldız`
+    ? `${cleared}/${LEVEL_COUNT + R_LEVEL_COUNT} bölüm · ${stars + Object.values(save.rstars || {}).reduce((a, b) => a + b, 0)} yıldız`
     : "İlk bölüm seni bekliyor!";
-  $("#play").textContent = cleared ? `Devam et · ${nextLevel()}` : "Oyna";
+  $("#play").textContent = Object.keys(save.stars).length ? `Sudoku · ${nextLevel()}` : "Sudoku";
+  $("#play-regions").textContent = Object.keys(save.rstars || {}).length ? `Ay Bölgeleri · ${nextRLevel()}` : "Ay Bölgeleri";
   const snd = $("#toggle-sound"), num = $("#toggle-numbers");
   snd.setAttribute("aria-pressed", save.sound);
   snd.textContent = `Ses: ${save.sound ? "açık" : "kapalı"}`;
@@ -84,6 +88,7 @@ function renderHome() {
   num.textContent = `Rakamlar: ${save.numbers ? "açık" : "kapalı"}`;
 }
 $("#play").addEventListener("click", () => startLevel(nextLevel()));
+$("#play-regions").addEventListener("click", () => startRLevel(nextRLevel()));
 $("#toggle-sound").addEventListener("click", () => {
   save.sound = !save.sound;
   setSound(save.sound);
@@ -141,6 +146,7 @@ function renderStickers() {
 let G = null;
 
 function startLevel(level) {
+  mode = "sudoku";
   const p = levelPuzzle(level);
   G = {
     level, size: p.size, solution: p.solution, given: p.puzzle.map(Boolean), grid: p.puzzle.slice(),
@@ -344,7 +350,10 @@ document.addEventListener("keydown", (e) => {
 // --- end of level
 function win() {
   G.over = true;
-  const result = recordWin(save, G.level, { mistakes: G.mistakes, sparkles: G.sparklesEarned });
+  celebrate(recordWin(save, G.level, { mistakes: G.mistakes, sparkles: G.sparklesEarned }), G.level < LEVEL_COUNT);
+}
+
+function celebrate(result, hasNext) {
   persist();
   play("win");
   confetti();
@@ -365,10 +374,11 @@ function win() {
     $("#win-sticker-img").src = IMG.sticker[result.newSticker];
     $("#win-sticker-name").textContent = STICKER_NAMES[result.newSticker];
   }
-  $("#win-next").textContent = G.level < LEVEL_COUNT ? "Sonraki bölüm" : "Tüm bölümler bitti! ✦";
+  $("#win-next").textContent = hasNext ? "Sonraki bölüm" : "Tüm bölümler bitti! ✦";
 }
 $("#win-next").addEventListener("click", () => {
-  if (G.level < LEVEL_COUNT) startLevel(G.level + 1);
+  if (mode === "regions") R.level < R_LEVEL_COUNT ? startRLevel(R.level + 1) : show("stickers");
+  else if (G.level < LEVEL_COUNT) startLevel(G.level + 1);
   else show("stickers");
 });
 
@@ -377,7 +387,7 @@ function lose() {
   $("#lose").hidden = false;
   $("#lose-img").src = IMG.sticker.cloudpal;
 }
-$("#lose-retry").addEventListener("click", () => startLevel(G.level));
+$("#lose-retry").addEventListener("click", () => (mode === "regions" ? startRLevel(R.level) : startLevel(G.level)));
 
 function countUp(el, to, ms) {
   const t0 = performance.now();
@@ -421,9 +431,183 @@ function confetti() {
   requestAnimationFrame(frame);
 }
 
+// =====================================================================
+// Ay Bölgeleri: one moon bunny per row, column and region; no touching.
+// =====================================================================
+const REGION_COLORS = ["#ffa8cf", "#c6abff", "#a3e6c4", "#ffc9a3", "#a6d4ff", "#ffe58a", "#cdeea0", "#b8e0ff", "#dcc2ff"];
+let R = null;
+
+function nextRLevel() {
+  for (let l = 1; l <= R_LEVEL_COUNT; l++) if (!(save.rstars || {})[l]) return l;
+  return R_LEVEL_COUNT;
+}
+
+function renderRMap() {
+  const next = nextRLevel(), rs = save.rstars || {};
+  $("#rworlds").innerHTML = R_WORLDS.map((w) => {
+    const levels = [];
+    for (let l = w.from; l <= w.to; l++) {
+      const s = rs[l] || 0;
+      const cls = !isRegionUnlocked(save, l) ? "locked" : l === next && !s ? "next" : "";
+      levels.push(`<button class="level ${cls}" data-rlevel="${l}">${l}<span class="lstars">${"★".repeat(s)}</span></button>`);
+    }
+    return `<div class="world"><h3>${w.name} <small>${w.size}×${w.size}</small></h3><div class="levels">${levels.join("")}</div></div>`;
+  }).join("");
+}
+$("#rworlds").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rlevel]");
+  if (!b) return;
+  const l = +b.dataset.rlevel;
+  if (!isRegionUnlocked(save, l)) {
+    toast("Önce önceki bölümü bitir");
+    play("wrong");
+    return;
+  }
+  play("tap");
+  startRLevel(l);
+});
+
+function startRLevel(level) {
+  mode = "regions";
+  const p = regionLevel(level);
+  R = {
+    level, n: p.n, regions: p.regions, solution: p.solution,
+    state: new Array(p.n * p.n).fill(""), // "" | "x" (player) | "auto" | "moon"
+    lives: MAX_LIVES, mistakes: 0, over: false, placeMode: false, lastTap: { i: -1, t: 0 },
+  };
+  show("rgame");
+  $("#rlevel-title").textContent = `Bölüm ${level}`;
+  $("#rworld-name").textContent = rWorldOf(level).name;
+  $("#rtool-place").setAttribute("aria-pressed", "false");
+  $("#rhelp").textContent = "Dokun: ✕ işaretle · Çift dokun: tavşan koy";
+  buildRBoard();
+  renderRHearts();
+}
+
+function buildRBoard() {
+  const { n, regions } = R;
+  const board = $("#rboard");
+  board.style.setProperty("--n", n);
+  board.innerHTML = "";
+  for (let i = 0; i < n * n; i++) {
+    const r = Math.floor(i / n), c = i % n, g = regions[i];
+    const edge = (rr, cc) => (rr < 0 || cc < 0 || rr >= n || cc >= n || regions[rr * n + cc] !== g ? "3px" : "0");
+    const cell = document.createElement("button");
+    cell.className = "rcell";
+    cell.dataset.i = i;
+    cell.style.background = REGION_COLORS[g % REGION_COLORS.length];
+    cell.style.borderWidth = `${edge(r - 1, c)} ${edge(r, c + 1)} ${edge(r + 1, c)} ${edge(r, c - 1)}`;
+    cell.setAttribute("aria-label", `satır ${r + 1}, sütun ${c + 1}`);
+    board.appendChild(cell);
+  }
+}
+
+function renderRCell(i) {
+  const cell = $(`#rboard .rcell[data-i="${i}"]`);
+  const s = R.state[i];
+  cell.classList.toggle("auto", s === "auto");
+  cell.innerHTML = s === "moon" ? `<img src="${IMG.sticker.moonbunny}" alt="ay tavşanı" />` : s ? `<span class="x">✕</span>` : "";
+}
+
+function renderRHearts() {
+  $("#rhearts").innerHTML = [...Array(MAX_LIVES)]
+    .map((_, k) => `<img src="${IMG.heart}" alt="" class="${k >= R.lives ? "lost" : ""}" />`).join("");
+}
+
+function rAnimate(i, cls) {
+  const cell = $(`#rboard .rcell[data-i="${i}"]`);
+  cell.classList.remove(cls);
+  void cell.offsetWidth;
+  cell.classList.add(cls);
+  setTimeout(() => cell.classList.remove(cls), 700);
+}
+
+function toggleX(i) {
+  if (R.state[i] === "moon") return;
+  R.state[i] = R.state[i] ? "" : "x";
+  renderRCell(i);
+  play("tap");
+}
+
+function placeMoon(i, { hinted = false } = {}) {
+  const { n } = R, r = Math.floor(i / n), c = i % n;
+  if (R.state[i] === "moon") return;
+  if (R.solution[r] !== c) {
+    R.mistakes++;
+    R.lives--;
+    R.state[i] = "x"; // a wrong spot is now known to be empty
+    renderRCell(i);
+    rAnimate(i, "wrong");
+    play("wrong");
+    navigator.vibrate?.(80);
+    renderRHearts();
+    if (R.lives <= 0) {
+      R.over = true;
+      setTimeout(lose, 500);
+    }
+    return;
+  }
+  R.state[i] = "moon";
+  renderRCell(i);
+  rAnimate(i, hinted ? "hinted" : "pop");
+  for (const j of blockedBy(n, R.regions, i)) {
+    if (!R.state[j]) {
+      R.state[j] = "auto";
+      renderRCell(j);
+    }
+  }
+  const g = R.regions[i];
+  R.regions.forEach((v, j) => v === g && setTimeout(() => rAnimate(j, "glow"), 40));
+  play("group");
+  if (R.state.filter((s) => s === "moon").length === n) {
+    R.over = true;
+    setTimeout(() => celebrate(recordWin(save, R.level, { mistakes: R.mistakes, sparkles: 0 }, "rstars"), R.level < R_LEVEL_COUNT), 650);
+  }
+}
+
+$("#rboard").addEventListener("click", (e) => {
+  const cell = e.target.closest(".rcell");
+  if (!cell || !R || R.over) return;
+  const i = +cell.dataset.i, now = performance.now();
+  if (R.placeMode) {
+    placeMoon(i);
+    return;
+  }
+  // double tap: the first tap already toggled ✕, so undo it and place the bunny
+  if (R.lastTap.i === i && now - R.lastTap.t < 320) {
+    if (R.state[i] !== "moon") R.state[i] = "";
+    R.lastTap = { i: -1, t: 0 };
+    placeMoon(i);
+    return;
+  }
+  R.lastTap = { i, t: now };
+  toggleX(i);
+});
+$("#rtool-place").addEventListener("click", (e) => {
+  R.placeMode = !R.placeMode;
+  e.currentTarget.setAttribute("aria-pressed", R.placeMode);
+  $("#rhelp").textContent = R.placeMode ? "Tavşan modu açık: dokunduğun yere tavşan konur" : "Dokun: ✕ işaretle · Çift dokun: tavşan koy";
+  play("tap");
+});
+$("#rtool-hint").addEventListener("click", () => {
+  if (!R || R.over) return;
+  const row = R.solution.findIndex((c, r) => R.state[r * R.n + c] !== "moon");
+  if (row < 0) return;
+  if (!spendHint(save)) {
+    toast(`İpucu için ${HINT_COST} coin gerekli`);
+    play("wrong");
+    return;
+  }
+  persist();
+  updateCoins();
+  const i = row * R.n + R.solution[row];
+  R.state[i] = "";
+  placeMoon(i, { hinted: true });
+});
+
 // --- boot
 show("home");
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
-window.__lunadoku = { get game() { return G; }, save, startLevel, input, select }; // for testing
+window.__lunadoku = { get game() { return G; }, get rgame() { return R; }, save, startLevel, startRLevel, placeMoon, input, select }; // for testing

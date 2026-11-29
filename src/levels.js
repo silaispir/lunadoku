@@ -66,11 +66,12 @@ export function stickersUnlocked(cleared) {
 
 // --- save game
 export function newSave() {
-  return { version: 1, stars: {}, coins: 0, sound: true, numbers: false };
+  return { version: 1, stars: {}, rstars: {}, coins: 0, sound: true, numbers: false };
 }
 
+/** Levels cleared across both modes (stickers count both). */
 export function clearedCount(save) {
-  return Object.keys(save.stars).length;
+  return Object.keys(save.stars).length + Object.keys(save.rstars || {}).length;
 }
 
 export function isUnlocked(save, level) {
@@ -78,12 +79,13 @@ export function isUnlocked(save, level) {
 }
 
 /** Applies a win; returns what changed so the UI can celebrate it. */
-export function recordWin(save, level, { mistakes, sparkles }) {
+export function recordWin(save, level, { mistakes, sparkles }, key = "stars") {
   const stars = starsFor(mistakes);
   const before = stickersUnlocked(clearedCount(save));
-  const best = Math.max(save.stars[level] || 0, stars);
-  const firstClear = !save.stars[level];
-  save.stars[level] = best;
+  save[key] ??= {};
+  const best = Math.max(save[key][level] || 0, stars);
+  const firstClear = !save[key][level];
+  save[key][level] = best;
   const coins = coinsFor({ stars, sparkles });
   save.coins += coins;
   const after = stickersUnlocked(clearedCount(save));

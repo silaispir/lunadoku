@@ -23,8 +23,12 @@
       <h1 class="logo">Lunadoku</h1>
       <p class="tagline">ay ışığında bir bulmaca ✦</p>
       <div class="menu">
-        <button class="btn big" id="play">Oyna</button>
-        <button class="btn" data-go="map">Bölümler</button>
+        <button class="btn big" id="play">Sudoku</button>
+        <button class="btn big lilac" id="play-regions">Ay Bölgeleri</button>
+        <div class="row-btns">
+          <button class="btn" data-go="map">Sudoku bölümleri</button>
+          <button class="btn" data-go="rmap">Ay bölümleri</button>
+        </div>
         <button class="btn" data-go="stickers">Çıkartmalar</button>
       </div>
       <div class="toggles">
@@ -61,6 +65,36 @@
         <button class="tool" id="tool-notes" aria-pressed="false"><span class="tool-ico">✎</span>Not</button>
         <button class="tool" id="tool-erase"><span class="tool-ico">⌫</span>Sil</button>
         <button class="tool" id="tool-hint"><span class="tool-ico">✦</span>İpucu <small>15</small></button>
+      </div>
+    </section>
+
+    <!-- AY BÖLGELERİ: MAP -->
+    <section class="screen" id="rmap" hidden>
+      <header class="bar">
+        <button class="icon-btn" data-go="home" aria-label="Geri">‹</button>
+        <h2>Ay Bölgeleri</h2>
+        <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
+      </header>
+      <p class="hint-text rules">Her satıra, sütuna ve renkli bölgeye <b>bir ay tavşanı</b>. Tavşanlar birbirine değemez, çapraz bile!</p>
+      <div class="worlds" id="rworlds"></div>
+    </section>
+
+    <!-- AY BÖLGELERİ: GAME -->
+    <section class="screen" id="rgame" hidden>
+      <header class="bar">
+        <button class="icon-btn" data-go="rmap" aria-label="Bölümlere dön">‹</button>
+        <h2 id="rlevel-title">Bölüm 1</h2>
+        <div class="hearts" id="rhearts" aria-label="Kalan can"></div>
+      </header>
+      <div class="sub-bar">
+        <span id="rworld-name"></span>
+        <div class="coins pill small"><img class="coin-img" alt="" /><span data-coins>0</span></div>
+      </div>
+      <div class="board-wrap"><div class="rboard" id="rboard" role="grid"></div></div>
+      <p class="hint-text" id="rhelp">Dokun: ✕ işaretle · Çift dokun: tavşan koy</p>
+      <div class="tools">
+        <button class="tool" id="rtool-place" aria-pressed="false"><span class="tool-ico">☾</span>Tavşan modu</button>
+        <button class="tool" id="rtool-hint"><span class="tool-ico">✦</span>İpucu <small>15</small></button>
       </div>
     </section>
 
