@@ -1,0 +1,429 @@
+// UI: screens, board interaction, rewards and animations.
+import { groups, peers } from "./sudoku.js";
+import {
+  HINT_COST, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, clearedCount, isUnlocked, levelPuzzle,
+  newSave, recordWin, spendHint, stickersUnlocked, worldOf,
+} from "./levels.js";
+import { COIN, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
+import { play, setSound } from "./audio.js";
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const SAVE_KEY = "lunadoku.save.v1";
+
+// --- images
+const IMG = {
+  sym: SYMBOLS.map((s) => toDataURL(s, 6)),
+  sticker: Object.fromEntries(Object.entries(STICKER_SPRITES).map(([k, s]) => [k, toDataURL(s, 6)])),
+  coin: toDataURL(COIN, 4),
+};
+IMG.heart = IMG.sym[2];
+IMG.star = IMG.sym[1];
+
+// --- save game
+function loadSave() {
+  try {
+    return { ...newSave(), ...JSON.parse(localStorage.getItem(SAVE_KEY)) };
+  } catch {
+    return newSave();
+  }
+}
+const save = loadSave();
+const persist = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+setSound(save.sound);
+
+// --- screens
+function show(id) {
+  $$(".screen").forEach((s) => (s.hidden = s.id !== id));
+  $$(".modal").forEach((m) => (m.hidden = true));
+  ({ home: renderHome, map: renderMap, stickers: renderStickers }[id] || (() => {}))();
+  updateCoins();
+}
+document.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]");
+  if (go) {
+    play("tap");
+    show(go.dataset.go);
+  }
+});
+
+function updateCoins() {
+  $$("[data-coins]").forEach((el) => (el.textContent = save.coins));
+  $$(".coin-img").forEach((el) => (el.src = IMG.coin));
+}
+
+function toast(text) {
+  const t = $("#toast");
+  t.hidden = false;
+  t.textContent = text;
+  t.style.animation = "none";
+  void t.offsetWidth;
+  t.style.animation = "";
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 2000);
+}
+
+function nextLevel() {
+  for (let l = 1; l <= LEVEL_COUNT; l++) if (!save.stars[l]) return l;
+  return LEVEL_COUNT;
+}
+
+// --- home
+function renderHome() {
+  $("#hero").src = IMG.sticker.moonbunny;
+  const cleared = clearedCount(save);
+  const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
+  $("#progress-text").textContent = cleared
+    ? `${cleared}/${LEVEL_COUNT} bölüm · ${stars} yıldız`
+    : "İlk bölüm seni bekliyor!";
+  $("#play").textContent = cleared ? `Devam et · ${nextLevel()}` : "Oyna";
+  const snd = $("#toggle-sound"), num = $("#toggle-numbers");
+  snd.setAttribute("aria-pressed", save.sound);
+  snd.textContent = `Ses: ${save.sound ? "açık" : "kapalı"}`;
+  num.setAttribute("aria-pressed", save.numbers);
+  num.textContent = `Rakamlar: ${save.numbers ? "açık" : "kapalı"}`;
+}
+$("#play").addEventListener("click", () => startLevel(nextLevel()));
+$("#toggle-sound").addEventListener("click", () => {
+  save.sound = !save.sound;
+  setSound(save.sound);
+  persist();
+  renderHome();
+  play("tap");
+});
+$("#toggle-numbers").addEventListener("click", () => {
+  save.numbers = !save.numbers;
+  persist();
+  renderHome();
+  play("tap");
+});
+
+// --- level map
+function renderMap() {
+  const next = nextLevel();
+  $("#worlds").innerHTML = WORLDS.map((w) => {
+    const levels = [];
+    for (let l = w.from; l <= w.to; l++) {
+      const s = save.stars[l] || 0;
+      const cls = !isUnlocked(save, l) ? "locked" : l === next && !s ? "next" : "";
+      levels.push(`<button class="level ${cls}" data-level="${l}">${l}<span class="lstars">${"★".repeat(s)}</span></button>`);
+    }
+    return `<div class="world"><h3>${w.name} <small>${w.size}×${w.size}</small></h3><div class="levels">${levels.join("")}</div></div>`;
+  }).join("");
+}
+$("#worlds").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-level]");
+  if (!b) return;
+  const l = +b.dataset.level;
+  if (!isUnlocked(save, l)) {
+    toast("Önce önceki bölümü bitir");
+    play("wrong");
+    return;
+  }
+  play("tap");
+  startLevel(l);
+});
+
+// --- stickers
+let freshSticker = null;
+function renderStickers() {
+  const have = new Set(stickersUnlocked(clearedCount(save)));
+  $("#sticker-count").textContent = `${have.size}/${STICKERS.length}`;
+  $("#sticker-grid").innerHTML = STICKERS.map((k, i) => {
+    const on = have.has(k);
+    return `<div class="sticker ${on ? "" : "locked"} ${k === freshSticker ? "fresh" : ""}">
+      <img src="${IMG.sticker[k]}" alt="" /><span>${on ? STICKER_NAMES[k] : `${(i + 1) * 3}. bölümde`}</span></div>`;
+  }).join("");
+  freshSticker = null;
+}
+
+// --- game
+let G = null;
+
+function startLevel(level) {
+  const p = levelPuzzle(level);
+  G = {
+    level, size: p.size, solution: p.solution, given: p.puzzle.map(Boolean), grid: p.puzzle.slice(),
+    notes: p.puzzle.map(() => new Set()), sparkles: new Set(p.sparkles), sparklesEarned: 0,
+    lives: MAX_LIVES, mistakes: 0, selected: -1, notesMode: false, over: false,
+  };
+  show("game");
+  $("#level-title").textContent = `Bölüm ${level}`;
+  $("#world-name").textContent = worldOf(level).name;
+  $("#tool-notes").setAttribute("aria-pressed", "false");
+  buildBoard();
+  buildPad();
+  renderHearts();
+  select(G.grid.findIndex((v) => !v));
+}
+
+function symbolHTML(v, cls = "sym") {
+  return save.numbers ? `<span class="num">${v}</span>` : `<img class="${cls}" src="${IMG.sym[v - 1]}" alt="${SYMBOL_NAMES[v - 1]}" />`;
+}
+
+function buildBoard() {
+  const n = G.size, [br, bc] = { 4: [2, 2], 6: [2, 3], 9: [3, 3] }[n];
+  const board = $("#board");
+  board.style.setProperty("--n", n);
+  board.innerHTML = "";
+  for (let i = 0; i < n * n; i++) {
+    const r = Math.floor(i / n), c = i % n;
+    const cell = document.createElement("button");
+    cell.className = "cell";
+    cell.dataset.i = i;
+    cell.setAttribute("role", "gridcell");
+    if ((c + 1) % bc === 0 && c < n - 1) cell.classList.add("br");
+    if ((r + 1) % br === 0 && r < n - 1) cell.classList.add("bb");
+    board.appendChild(cell);
+    renderCell(i);
+  }
+}
+
+function renderCell(i) {
+  const cell = $(`#board .cell[data-i="${i}"]`);
+  const v = G.grid[i];
+  cell.classList.toggle("given", G.given[i]);
+  cell.classList.toggle("sparkle", G.sparkles.has(i) && !v);
+  if (v) {
+    cell.innerHTML = symbolHTML(v);
+    cell.setAttribute("aria-label", SYMBOL_NAMES[v - 1]);
+  } else if (G.notes[i].size) {
+    const marks = [...Array(G.size)].map((_, k) =>
+      G.notes[i].has(k + 1) ? (save.numbers ? `<span>${k + 1}</span>` : `<img src="${IMG.sym[k]}" alt="" />`) : "<span></span>");
+    cell.innerHTML = `<div class="notes">${marks.join("")}</div>`;
+    cell.setAttribute("aria-label", "notlar");
+  } else {
+    cell.innerHTML = "";
+    cell.setAttribute("aria-label", "boş");
+  }
+}
+
+function buildPad() {
+  const pad = $("#pad");
+  pad.style.setProperty("--cols", G.size === 9 ? 5 : G.size === 6 ? 6 : 4);
+  pad.innerHTML = "";
+  for (let v = 1; v <= G.size; v++) {
+    const b = document.createElement("button");
+    b.className = "key";
+    b.dataset.v = v;
+    b.setAttribute("aria-label", SYMBOL_NAMES[v - 1]);
+    b.innerHTML = `${symbolHTML(v, "")}<span class="left"></span>`;
+    pad.appendChild(b);
+  }
+  renderPad();
+}
+
+function renderPad() {
+  for (const b of $$("#pad .key")) {
+    const v = +b.dataset.v;
+    const left = G.size - G.grid.filter((x) => x === v).length;
+    b.classList.toggle("done", left === 0);
+    b.querySelector(".left").textContent = left || "";
+  }
+}
+
+function renderHearts() {
+  $("#hearts").innerHTML = [...Array(MAX_LIVES)]
+    .map((_, k) => `<img src="${IMG.heart}" alt="" class="${k >= G.lives ? "lost" : ""}" />`).join("");
+}
+
+function select(i) {
+  if (!G || i < 0) return;
+  G.selected = i;
+  const pe = new Set(peers(G.size)[i]);
+  const v = G.grid[i];
+  for (const cell of $$("#board .cell")) {
+    const j = +cell.dataset.i;
+    cell.classList.toggle("selected", j === i);
+    cell.classList.toggle("peer", pe.has(j));
+    cell.classList.toggle("same", !!v && j !== i && G.grid[j] === v);
+  }
+}
+
+function animate(i, cls) {
+  const cell = $(`#board .cell[data-i="${i}"]`);
+  cell.classList.remove(cls);
+  void cell.offsetWidth;
+  cell.classList.add(cls);
+  setTimeout(() => cell.classList.remove(cls), 700);
+}
+
+function place(i, v, { hinted = false } = {}) {
+  G.grid[i] = v;
+  G.notes[i].clear();
+  for (const p of peers(G.size)[i]) if (G.notes[p].delete(v)) renderCell(p);
+  renderCell(i);
+  animate(i, hinted ? "hinted" : "pop");
+  if (G.sparkles.has(i) && !hinted) {
+    G.sparklesEarned++;
+    toast("Parıltı! +5 coin");
+    setTimeout(() => play("coin"), 120);
+  }
+  const done = groups(G.size).filter((g) => g.cells.includes(i) && g.cells.every((c) => G.grid[c]));
+  done.forEach((g) => g.cells.forEach((c, k) => setTimeout(() => animate(c, "glow"), k * 35)));
+  play(done.length ? "group" : "place");
+  renderPad();
+  select(i);
+  if (G.grid.every(Boolean)) setTimeout(win, 650);
+}
+
+function input(v) {
+  if (!G || G.over || G.selected < 0) return;
+  const i = G.selected;
+  if (G.grid[i]) return; // placed symbols are always correct and stay
+  if (G.notesMode) {
+    G.notes[i].has(v) ? G.notes[i].delete(v) : G.notes[i].add(v);
+    renderCell(i);
+    play("tap");
+    return;
+  }
+  if (G.solution[i] === v) {
+    place(i, v);
+  } else {
+    G.mistakes++;
+    G.lives--;
+    animate(i, "wrong");
+    play("wrong");
+    navigator.vibrate?.(80);
+    renderHearts();
+    if (G.lives <= 0) {
+      G.over = true;
+      setTimeout(lose, 500);
+    }
+  }
+}
+
+$("#board").addEventListener("click", (e) => {
+  const c = e.target.closest(".cell");
+  if (c) select(+c.dataset.i);
+});
+$("#pad").addEventListener("click", (e) => {
+  const k = e.target.closest(".key");
+  if (k) input(+k.dataset.v);
+});
+$("#tool-notes").addEventListener("click", (e) => {
+  G.notesMode = !G.notesMode;
+  e.currentTarget.setAttribute("aria-pressed", G.notesMode);
+  play("tap");
+});
+$("#tool-erase").addEventListener("click", () => {
+  const i = G?.selected;
+  if (i >= 0 && !G.grid[i] && G.notes[i].size) {
+    G.notes[i].clear();
+    renderCell(i);
+    play("tap");
+  }
+});
+$("#tool-hint").addEventListener("click", () => {
+  if (!G || G.over) return;
+  let i = G.selected;
+  if (i < 0 || G.grid[i]) i = G.grid.findIndex((v) => !v);
+  if (i < 0) return;
+  if (!spendHint(save)) {
+    toast(`İpucu için ${HINT_COST} coin gerekli`);
+    play("wrong");
+    return;
+  }
+  persist();
+  updateCoins();
+  place(i, G.solution[i], { hinted: true });
+});
+
+document.addEventListener("keydown", (e) => {
+  if ($("#game").hidden || !G) return;
+  const n = G.size, i = Math.max(0, G.selected);
+  const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -n, ArrowDown: n };
+  if (e.key in moves) {
+    select((i + moves[e.key] + n * n) % (n * n));
+    e.preventDefault();
+  } else if (/^[1-9]$/.test(e.key) && +e.key <= n) input(+e.key);
+  else if (e.key === "Backspace" || e.key === "Delete") $("#tool-erase").click();
+  else if (e.key.toLowerCase() === "n") $("#tool-notes").click();
+});
+
+// --- end of level
+function win() {
+  G.over = true;
+  const result = recordWin(save, G.level, { mistakes: G.mistakes, sparkles: G.sparklesEarned });
+  persist();
+  play("win");
+  confetti();
+  const m = $("#win");
+  m.hidden = false;
+  $("#win-stars").innerHTML = [0, 1, 2].map(() => `<img src="${IMG.star}" alt="" />`).join("");
+  $$("#win-stars img").forEach((img, k) =>
+    setTimeout(() => {
+      img.classList.add(k < result.stars ? "on" : "off");
+      if (k < result.stars) play("coin");
+    }, 350 + k * 320));
+  countUp($("#win-coins"), result.coins, 1300);
+  setTimeout(updateCoins, 1300);
+  const st = $("#win-sticker");
+  st.hidden = !result.newSticker;
+  if (result.newSticker) {
+    freshSticker = result.newSticker;
+    $("#win-sticker-img").src = IMG.sticker[result.newSticker];
+    $("#win-sticker-name").textContent = STICKER_NAMES[result.newSticker];
+  }
+  $("#win-next").textContent = G.level < LEVEL_COUNT ? "Sonraki bölüm" : "Tüm bölümler bitti! ✦";
+}
+$("#win-next").addEventListener("click", () => {
+  if (G.level < LEVEL_COUNT) startLevel(G.level + 1);
+  else show("stickers");
+});
+
+function lose() {
+  play("lose");
+  $("#lose").hidden = false;
+  $("#lose-img").src = IMG.sticker.cloudpal;
+}
+$("#lose-retry").addEventListener("click", () => startLevel(G.level));
+
+function countUp(el, to, ms) {
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / ms);
+    el.textContent = Math.round(to * k);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// pixel hearts and stars falling from the top
+function confetti() {
+  const cv = $("#confetti"), ctx = cv.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = innerWidth * dpr;
+  cv.height = innerHeight * dpr;
+  ctx.imageSmoothingEnabled = false;
+  const imgs = [IMG.heart, IMG.star, IMG.sym[0], IMG.sym[8]].map((src) => Object.assign(new Image(), { src }));
+  const parts = [...Array(60)].map(() => ({
+    x: Math.random() * cv.width, y: -Math.random() * cv.height * 0.6, s: (18 + Math.random() * 18) * dpr,
+    vy: (2 + Math.random() * 3) * dpr, vx: (Math.random() - 0.5) * 2 * dpr, rot: Math.random() * 6,
+    vr: (Math.random() - 0.5) * 0.2, img: imgs[Math.floor(Math.random() * imgs.length)],
+  }));
+  const t0 = performance.now();
+  const frame = (t) => {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const p of parts) {
+      p.y += p.vy;
+      p.x += p.vx + Math.sin((t + p.s * 50) / 300) * dpr;
+      p.rot += p.vr;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.drawImage(p.img, -p.s / 2, -p.s / 2, p.s, p.s);
+      ctx.restore();
+    }
+    if (t - t0 < 3200) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  };
+  requestAnimationFrame(frame);
+}
+
+// --- boot
+show("home");
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+window.__lunadoku = { get game() { return G; }, save, startLevel, input, select }; // for testing

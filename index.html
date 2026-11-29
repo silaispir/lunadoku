@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#ffb3d4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Lunadoku" />
+  <meta name="description" content="Pembe, piksel, ay temalı bir sudoku bulmaca oyunu." />
+  <title>Lunadoku</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- HOME -->
+    <section class="screen" id="home">
+      <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
+      <img class="hero" id="hero" alt="" />
+      <h1 class="logo">Lunadoku</h1>
+      <p class="tagline">ay ışığında bir bulmaca ✦</p>
+      <div class="menu">
+        <button class="btn big" id="play">Oyna</button>
+        <button class="btn" data-go="map">Bölümler</button>
+        <button class="btn" data-go="stickers">Çıkartmalar</button>
+      </div>
+      <div class="toggles">
+        <button class="chip" id="toggle-sound" aria-pressed="true">Ses: açık</button>
+        <button class="chip" id="toggle-numbers" aria-pressed="false">Rakamlar: kapalı</button>
+      </div>
+      <p class="progress-text" id="progress-text"></p>
+    </section>
+
+    <!-- LEVEL MAP -->
+    <section class="screen" id="map" hidden>
+      <header class="bar">
+        <button class="icon-btn" data-go="home" aria-label="Geri">‹</button>
+        <h2>Bölümler</h2>
+        <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
+      </header>
+      <div class="worlds" id="worlds"></div>
+    </section>
+
+    <!-- GAME -->
+    <section class="screen" id="game" hidden>
+      <header class="bar">
+        <button class="icon-btn" data-go="map" aria-label="Bölümlere dön">‹</button>
+        <h2 id="level-title">Bölüm 1</h2>
+        <div class="hearts" id="hearts" aria-label="Kalan can"></div>
+      </header>
+      <div class="sub-bar">
+        <span id="world-name"></span>
+        <div class="coins pill small"><img class="coin-img" alt="" /><span data-coins>0</span></div>
+      </div>
+      <div class="board-wrap"><div class="board" id="board" role="grid"></div></div>
+      <div class="pad" id="pad"></div>
+      <div class="tools">
+        <button class="tool" id="tool-notes" aria-pressed="false"><span class="tool-ico">✎</span>Not</button>
+        <button class="tool" id="tool-erase"><span class="tool-ico">⌫</span>Sil</button>
+        <button class="tool" id="tool-hint"><span class="tool-ico">✦</span>İpucu <small>15</small></button>
+      </div>
+    </section>
+
+    <!-- STICKERS -->
+    <section class="screen" id="stickers" hidden>
+      <header class="bar">
+        <button class="icon-btn" data-go="home" aria-label="Geri">‹</button>
+        <h2>Çıkartmalar</h2>
+        <span class="pill" id="sticker-count">0/10</span>
+      </header>
+      <p class="hint-text">Her 3 bölümde bir yeni çıkartma açılır.</p>
+      <div class="sticker-grid" id="sticker-grid"></div>
+    </section>
+  </div>
+
+  <!-- MODALS -->
+  <div class="modal" id="win" hidden>
+    <div class="card">
+      <h3>Bölüm tamam!</h3>
+      <div class="stars" id="win-stars"></div>
+      <p class="reward">+<span id="win-coins">0</span> <img class="coin-img" alt="coin" /></p>
+      <div class="new-sticker" id="win-sticker" hidden>
+        <p>Yeni çıkartma!</p>
+        <img alt="" id="win-sticker-img" />
+        <strong id="win-sticker-name"></strong>
+      </div>
+      <button class="btn big" id="win-next">Sonraki bölüm</button>
+      <button class="btn ghost" data-go="map">Bölümler</button>
+    </div>
+  </div>
+  <div class="modal" id="lose" hidden>
+    <div class="card">
+      <h3>Kalpler bitti</h3>
+      <img alt="" id="lose-img" class="lose-img" />
+      <p>Bir daha dene, bu sefer olacak!</p>
+      <button class="btn big" id="lose-retry">Tekrar dene</button>
+      <button class="btn ghost" data-go="map">Bölümler</button>
+    </div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <canvas class="confetti" id="confetti"></canvas>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

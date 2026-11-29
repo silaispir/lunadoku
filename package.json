@@ -1,0 +1,12 @@
+{
+  "name": "lunadoku",
+  "version": "1.0.0",
+  "description": "A pink pixel-art sudoku puzzle game with levels and rewards",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "start": "python -m http.server 5173"
+  },
+  "license": "MIT"
+}
