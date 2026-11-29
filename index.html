@@ -29,7 +29,10 @@
           <button class="btn" data-go="map">Sudoku bölümleri</button>
           <button class="btn" data-go="rmap">Ay bölümleri</button>
         </div>
-        <button class="btn" data-go="stickers">Çıkartmalar</button>
+        <div class="row-btns">
+          <button class="btn" data-go="stickers">Çıkartmalar</button>
+          <button class="btn" id="open-shop">Taş Dükkânı</button>
+        </div>
       </div>
       <div class="toggles">
         <button class="chip" id="toggle-sound" aria-pressed="true">Ses: açık</button>
@@ -59,7 +62,7 @@
         <span id="world-name"></span>
         <div class="coins pill small"><img class="coin-img" alt="" /><span data-coins>0</span></div>
       </div>
-      <div class="board-wrap"><div class="board" id="board" role="grid"></div></div>
+      <div class="board-wrap"><div class="board-box"><div class="board" id="board" role="grid"></div><svg class="lines" id="board-lines" aria-hidden="true"></svg></div></div>
       <div class="pad" id="pad"></div>
       <div class="tools">
         <button class="tool" id="tool-notes" aria-pressed="false"><span class="tool-ico">✎</span>Not</button>
@@ -90,10 +93,11 @@
         <span id="rworld-name"></span>
         <div class="coins pill small"><img class="coin-img" alt="" /><span data-coins>0</span></div>
       </div>
-      <div class="board-wrap"><div class="rboard" id="rboard" role="grid"></div></div>
+      <div class="board-wrap"><div class="board-box"><div class="rboard" id="rboard" role="grid"></div><svg class="lines" id="rboard-lines" aria-hidden="true"></svg></div></div>
       <p class="hint-text" id="rhelp">Dokun: ✕ işaretle · Çift dokun: tavşan koy</p>
       <div class="tools">
-        <button class="tool" id="rtool-place" aria-pressed="false"><span class="tool-ico">☾</span>Tavşan modu</button>
+        <button class="tool piece-tool" id="rtool-piece" aria-label="Taş seç"><img id="rpiece-img" alt="" /><span>Taş</span></button>
+        <button class="tool" id="rtool-place" aria-pressed="false"><span class="tool-ico">☝</span>Tek dokunuş</button>
         <button class="tool" id="rtool-hint"><span class="tool-ico">✦</span>İpucu <small>15</small></button>
       </div>
     </section>
@@ -132,6 +136,15 @@
       <p>Bir daha dene, bu sefer olacak!</p>
       <button class="btn big" id="lose-retry">Tekrar dene</button>
       <button class="btn ghost" data-go="map">Bölümler</button>
+    </div>
+  </div>
+  <div class="modal" id="shop" hidden>
+    <div class="card shop-card">
+      <h3>Taş Dükkânı</h3>
+      <p class="hint-text">Çift dokununca konacak taşı seç. Kilitliler coin ile açılır.</p>
+      <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
+      <div class="shop-grid" id="shop-grid"></div>
+      <button class="btn big" id="shop-close">Tamam</button>
     </div>
   </div>
   <div class="toast" id="toast" hidden></div>

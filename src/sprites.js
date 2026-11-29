@@ -205,3 +205,80 @@ export function toDataURL(sprite, scale = 4, palette = PAL) {
   });
   return cv.toDataURL();
 }
+
+// --- hand-drawn 16x16 pieces for Ay Bölgeleri (rows of palette keys, "." = empty)
+export function fromRows(rows) {
+  const h = rows.length, w = rows[0].length;
+  if (rows.some((r) => r.length !== w)) throw new Error("ragged sprite");
+  return { w, h, px: rows.join("").split("").map((k) => (k === "." ? null : k)) };
+}
+
+const BUNNY = fromRows([
+  "...oooo..oooo...",
+  "...owwo..owwo...",
+  "...owpo..owpo...",
+  "...owpo..owpo...",
+  "...owpo..owpo...",
+  "...owwo..owwo...",
+  "..oowwoooowwoo..",
+  ".owwwwwwwwwwwwo.",
+  "owwwwwwwwwwwwwwo",
+  "owwowwwwwwwwowwo",
+  "owwowwwwwwwwowwo",
+  "owpwwwwoowwwwpwo",
+  "owwwwwwwwwwwwwwo",
+  ".owwwwwwwwwwwwo.",
+  "..oowwwwwwwwoo..",
+  "....oooooooo....",
+]);
+
+const STAR = fromRows([
+  ".......oo.......",
+  "......oyyo......",
+  "......owyo......",
+  ".....oyyyyo.....",
+  "oooooyyyyyyooooo",
+  "oyyyyyyyyyyyyyyo",
+  ".oyyyyyyyyyyyYo.",
+  "..oyyyyyyyyyYo..",
+  "...oyyyyyyyYo...",
+  "...oyyyyyyyYo...",
+  "..oyyyyyyyyyYo..",
+  "..oyyyyooyyyYo..",
+  ".oyyyyo..oyyyYo.",
+  ".oyyyo....oyyYo.",
+  "oyyoo......ooYYo",
+  "ooo..........ooo",
+]);
+
+const HEART = fromRows([
+  "................",
+  "..oooo....oooo..",
+  ".oppppo..oppppo.",
+  "opwppppoopppppPo",
+  "opwpppppppppppPo",
+  "oppppppppppppPPo",
+  "oppppppppppppPPo",
+  ".oppppppppppPPo.",
+  "..oppppppppPPo..",
+  "...oppppppPPo...",
+  "....oppppPPo....",
+  ".....oppPPo.....",
+  "......oPPo......",
+  ".......oo.......",
+  "................",
+  "................",
+]);
+
+/** Pieces the player can put on the board; some are bought with coins. */
+export const PIECES = [
+  { id: "bunny", name: "Ay Tavşanı", price: 0, sprite: BUNNY },
+  { id: "star", name: "Yıldız", price: 0, sprite: STAR },
+  { id: "heart", name: "Kalp", price: 25, sprite: HEART },
+  { id: "strawberry", name: "Çilek", price: 40, sprite: STICKER_SPRITES.strawberry },
+  { id: "cupcake", name: "Kek", price: 60, sprite: STICKER_SPRITES.cupcake },
+  { id: "mushroom", name: "Mantar", price: 80, sprite: STICKER_SPRITES.mushroom },
+  { id: "cloudpal", name: "Bulut Dostu", price: 100, sprite: STICKER_SPRITES.cloudpal },
+  { id: "crystal", name: "Kristal Küre", price: 150, sprite: STICKER_SPRITES.crystal },
+  { id: "rainbow", name: "Gökkuşağı", price: 200, sprite: STICKER_SPRITES.rainbow },
+];

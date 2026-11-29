@@ -66,7 +66,7 @@ export function stickersUnlocked(cleared) {
 
 // --- save game
 export function newSave() {
-  return { version: 1, stars: {}, rstars: {}, coins: 0, sound: true, numbers: false };
+  return { version: 1, stars: {}, rstars: {}, coins: 0, sound: true, numbers: false, pieces: ["bunny", "star"], piece: "bunny" };
 }
 
 /** Levels cleared across both modes (stickers count both). */
@@ -96,4 +96,22 @@ export function spendHint(save) {
   if (save.coins < HINT_COST) return false;
   save.coins -= HINT_COST;
   return true;
+}
+
+// --- pieces for Ay Bölgeleri: free ones are owned from the start, the rest are bought with coins
+export function ownsPiece(save, piece) {
+  return piece.price === 0 || (save.pieces || []).includes(piece.id);
+}
+
+/** Buy (if needed) and select a piece. Returns "selected" | "bought" | "poor". */
+export function choosePiece(save, piece) {
+  if (!ownsPiece(save, piece)) {
+    if (save.coins < piece.price) return "poor";
+    save.coins -= piece.price;
+    save.pieces = [...(save.pieces || []), piece.id];
+    save.piece = piece.id;
+    return "bought";
+  }
+  save.piece = piece.id;
+  return "selected";
 }

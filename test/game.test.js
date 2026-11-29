@@ -66,3 +66,18 @@ test("hints cost coins", () => {
   assert.equal(spendHint(s), true);
   assert.equal(s.coins, 0);
 });
+
+test("pieces: free ones select, paid ones cost coins once", async () => {
+  const { choosePiece, newSave } = await import("../src/levels.js");
+  const s = newSave();
+  const heart = { id: "heart", price: 25 }, star = { id: "star", price: 0 };
+  assert.equal(choosePiece(s, star), "selected");
+  assert.equal(s.piece, "star");
+  assert.equal(choosePiece(s, heart), "poor");
+  assert.equal(s.piece, "star");
+  s.coins = 30;
+  assert.equal(choosePiece(s, heart), "bought");
+  assert.deepEqual([s.coins, s.piece], [5, "heart"]);
+  assert.equal(choosePiece(s, heart), "selected");
+  assert.equal(s.coins, 5);
+});

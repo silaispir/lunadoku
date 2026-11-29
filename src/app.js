@@ -2,11 +2,11 @@
 import { groups, peers } from "./sudoku.js";
 import {
   HINT_COST, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, clearedCount, isUnlocked, levelPuzzle,
-  newSave, recordWin, spendHint, stickersUnlocked, worldOf,
+  choosePiece, newSave, ownsPiece, recordWin, spendHint, stickersUnlocked, worldOf,
 } from "./levels.js";
-import { COIN, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
+import { COIN, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
 import { play, setSound } from "./audio.js";
-import { R_LEVEL_COUNT, R_WORLDS, blockedBy, isRegionUnlocked, regionLevel, rWorldOf } from "./regions.js";
+import { R_LEVEL_COUNT, R_WORLDS, isRegionUnlocked, regionLevel, rWorldOf } from "./regions.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -21,6 +21,36 @@ const IMG = {
 };
 IMG.heart = IMG.sym[2];
 IMG.star = IMG.sym[1];
+// 1 sprite pixel = 1 image pixel; shown at an integer multiple of device pixels so every pixel is the same size
+IMG.raw = SYMBOLS.map((s) => toDataURL(s, 1));
+IMG.piece = Object.fromEntries(PIECES.map((p) => [p.id, toDataURL(p.sprite, 1)]));
+
+/** Largest CSS size <= target that maps each sprite pixel to a whole number of device pixels. */
+function crisp(spriteW, targetCss) {
+  const d = window.devicePixelRatio || 1;
+  return (Math.max(1, Math.floor((targetCss * d) / spriteW)) * spriteW) / d;
+}
+/** Size every <img data-px> inside root: data-size (css px) or data-frac of its parent's box. */
+function fitPixels(root = document) {
+  for (const img of root.querySelectorAll("img[data-px]")) {
+    const box = img.parentElement;
+    const target = img.dataset.size ? +img.dataset.size : Math.min(box.clientWidth, box.clientHeight) * (+img.dataset.frac || 0.8);
+    if (!target) continue;
+    const size = crisp(+img.dataset.px, target);
+    img.style.width = img.style.height = `${size}px`;
+  }
+}
+addEventListener("resize", () => fitPixels());
+
+/** Thick lines over a plain n x n grid, so all squares stay equal. edges: [[x1,y1,x2,y2]] in cell units. */
+function drawLines(svg, n, edges) {
+  svg.setAttribute("viewBox", `0 0 ${n} ${n}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.innerHTML = edges
+    .map(([a, b, c, d]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke-width="3" vector-effect="non-scaling-stroke"/>`)
+    .join("");
+}
+const pieceOf = (id) => PIECES.find((p) => p.id === id) || PIECES[0];
 
 // --- save game
 function loadSave() {
@@ -164,7 +194,7 @@ function startLevel(level) {
 }
 
 function symbolHTML(v, cls = "sym") {
-  return save.numbers ? `<span class="num">${v}</span>` : `<img class="${cls}" src="${IMG.sym[v - 1]}" alt="${SYMBOL_NAMES[v - 1]}" />`;
+  return save.numbers ? `<span class="num">${v}</span>` : `<img class="${cls}" src="${IMG.raw[v - 1]}" data-px="12" data-frac="${cls ? 0.78 : 0.7}" alt="${SYMBOL_NAMES[v - 1]}" />`;
 }
 
 function buildBoard() {
@@ -178,11 +208,13 @@ function buildBoard() {
     cell.className = "cell";
     cell.dataset.i = i;
     cell.setAttribute("role", "gridcell");
-    if ((c + 1) % bc === 0 && c < n - 1) cell.classList.add("br");
-    if ((r + 1) % br === 0 && r < n - 1) cell.classList.add("bb");
     board.appendChild(cell);
-    renderCell(i);
   }
+  const edges = [];
+  for (let k = bc; k < n; k += bc) edges.push([k, 0, k, n]);
+  for (let k = br; k < n; k += br) edges.push([0, k, n, k]);
+  drawLines($("#board-lines"), n, edges);
+  for (let i = 0; i < n * n; i++) renderCell(i);
 }
 
 function renderCell(i) {
@@ -192,6 +224,7 @@ function renderCell(i) {
   cell.classList.toggle("sparkle", G.sparkles.has(i) && !v);
   if (v) {
     cell.innerHTML = symbolHTML(v);
+    fitPixels(cell);
     cell.setAttribute("aria-label", SYMBOL_NAMES[v - 1]);
   } else if (G.notes[i].size) {
     const marks = [...Array(G.size)].map((_, k) =>
@@ -216,6 +249,7 @@ function buildPad() {
     b.innerHTML = `${symbolHTML(v, "")}<span class="left"></span>`;
     pad.appendChild(b);
   }
+  fitPixels(pad);
   renderPad();
 }
 
@@ -230,7 +264,8 @@ function renderPad() {
 
 function renderHearts() {
   $("#hearts").innerHTML = [...Array(MAX_LIVES)]
-    .map((_, k) => `<img src="${IMG.heart}" alt="" class="${k >= G.lives ? "lost" : ""}" />`).join("");
+    .map((_, k) => `<img src="${IMG.raw[2]}" data-px="12" data-size="26" alt="" class="${k >= G.lives ? "lost" : ""}" />`).join("");
+  fitPixels($("#hearts"));
 }
 
 function select(i) {
@@ -472,14 +507,15 @@ function startRLevel(level) {
   const p = regionLevel(level);
   R = {
     level, n: p.n, regions: p.regions, solution: p.solution,
-    state: new Array(p.n * p.n).fill(""), // "" | "x" (player) | "auto" | "moon"
+    state: new Array(p.n * p.n).fill(""), // "" | "x" (player's mark) | "moon"
     lives: MAX_LIVES, mistakes: 0, over: false, placeMode: false, lastTap: { i: -1, t: 0 },
   };
   show("rgame");
   $("#rlevel-title").textContent = `Bölüm ${level}`;
   $("#rworld-name").textContent = rWorldOf(level).name;
   $("#rtool-place").setAttribute("aria-pressed", "false");
-  $("#rhelp").textContent = "Dokun: ✕ işaretle · Çift dokun: tavşan koy";
+  setHelp();
+  renderPieceTool();
   buildRBoard();
   renderRHearts();
 }
@@ -491,27 +527,93 @@ function buildRBoard() {
   board.innerHTML = "";
   for (let i = 0; i < n * n; i++) {
     const r = Math.floor(i / n), c = i % n, g = regions[i];
-    const edge = (rr, cc) => (rr < 0 || cc < 0 || rr >= n || cc >= n || regions[rr * n + cc] !== g ? "3px" : "0");
     const cell = document.createElement("button");
     cell.className = "rcell";
     cell.dataset.i = i;
     cell.style.background = REGION_COLORS[g % REGION_COLORS.length];
-    cell.style.borderWidth = `${edge(r - 1, c)} ${edge(r, c + 1)} ${edge(r + 1, c)} ${edge(r, c - 1)}`;
     cell.setAttribute("aria-label", `satır ${r + 1}, sütun ${c + 1}`);
     board.appendChild(cell);
   }
+  // region borders: an edge between two cells of different regions
+  const edges = [];
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++) {
+      const g = regions[r * n + c];
+      if (c < n - 1 && regions[r * n + c + 1] !== g) edges.push([c + 1, r, c + 1, r + 1]);
+      if (r < n - 1 && regions[(r + 1) * n + c] !== g) edges.push([c, r + 1, c + 1, r + 1]);
+    }
+  drawLines($("#rboard-lines"), n, edges);
 }
 
 function renderRCell(i) {
   const cell = $(`#rboard .rcell[data-i="${i}"]`);
   const s = R.state[i];
-  cell.classList.toggle("auto", s === "auto");
-  cell.innerHTML = s === "moon" ? `<img src="${IMG.sticker.moonbunny}" alt="ay tavşanı" />` : s ? `<span class="x">✕</span>` : "";
+  const p = pieceOf(save.piece);
+  cell.innerHTML = s === "moon" ? `<img class="piece" src="${IMG.piece[p.id]}" data-px="16" data-frac="0.84" alt="${p.name}" />`
+    : s === "x" ? `<span class="x">✕</span>` : "";
+  if (s === "moon") fitPixels(cell);
 }
+
+function setHelp() {
+  const name = pieceOf(save.piece).name.toLocaleLowerCase("tr");
+  $("#rhelp").textContent = R && R.placeMode ? `Tek dokunuş açık: dokunduğun yere ${name} konur` : `Dokun: ✕ işaretle · Çift dokun: ${name} koy`;
+}
+
+function renderPieceTool() {
+  const img = $("#rpiece-img");
+  img.src = IMG.piece[pieceOf(save.piece).id];
+  img.dataset.px = 16;
+  img.dataset.size = 32;
+  fitPixels(img.parentElement);
+}
+
+// --- piece shop
+function openShop() {
+  renderShop();
+  $("#shop").hidden = false;
+  play("tap");
+}
+function renderShop() {
+  $("#shop-grid").innerHTML = PIECES.map((p) => {
+    const owned = ownsPiece(save, p), sel = save.piece === p.id;
+    const label = sel ? "Seçili" : owned ? "Seç" : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
+    return `<button class="shop-item ${owned ? "" : "locked"} ${sel ? "selected" : ""}" data-piece="${p.id}">
+      <img src="${IMG.piece[p.id]}" data-px="16" data-size="48" alt="" /><span>${p.name}</span><span class="price">${label}</span></button>`;
+  }).join("");
+  updateCoins();
+  fitPixels($("#shop-grid"));
+}
+$("#shop-grid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-piece]");
+  if (!b) return;
+  const p = pieceOf(b.dataset.piece);
+  const res = choosePiece(save, p);
+  if (res === "poor") {
+    toast(`${p.name} için ${p.price - save.coins} coin daha gerekli`);
+    play("wrong");
+    return;
+  }
+  persist();
+  play(res === "bought" ? "coin" : "tap");
+  if (res === "bought") toast(`${p.name} açıldı!`);
+  renderShop();
+  if (R && !$("#rgame").hidden) {
+    renderPieceTool();
+    setHelp();
+    R.state.forEach((st, i) => st === "moon" && renderRCell(i));
+  }
+});
+$("#shop-close").addEventListener("click", () => {
+  $("#shop").hidden = true;
+  play("tap");
+});
+$("#open-shop").addEventListener("click", openShop);
+$("#rtool-piece").addEventListener("click", openShop);
 
 function renderRHearts() {
   $("#rhearts").innerHTML = [...Array(MAX_LIVES)]
-    .map((_, k) => `<img src="${IMG.heart}" alt="" class="${k >= R.lives ? "lost" : ""}" />`).join("");
+    .map((_, k) => `<img src="${IMG.raw[2]}" data-px="12" data-size="26" alt="" class="${k >= R.lives ? "lost" : ""}" />`).join("");
+  fitPixels($("#rhearts"));
 }
 
 function rAnimate(i, cls) {
@@ -535,7 +637,6 @@ function placeMoon(i, { hinted = false } = {}) {
   if (R.solution[r] !== c) {
     R.mistakes++;
     R.lives--;
-    R.state[i] = "x"; // a wrong spot is now known to be empty
     renderRCell(i);
     rAnimate(i, "wrong");
     play("wrong");
@@ -550,12 +651,6 @@ function placeMoon(i, { hinted = false } = {}) {
   R.state[i] = "moon";
   renderRCell(i);
   rAnimate(i, hinted ? "hinted" : "pop");
-  for (const j of blockedBy(n, R.regions, i)) {
-    if (!R.state[j]) {
-      R.state[j] = "auto";
-      renderRCell(j);
-    }
-  }
   const g = R.regions[i];
   R.regions.forEach((v, j) => v === g && setTimeout(() => rAnimate(j, "glow"), 40));
   play("group");
@@ -586,7 +681,7 @@ $("#rboard").addEventListener("click", (e) => {
 $("#rtool-place").addEventListener("click", (e) => {
   R.placeMode = !R.placeMode;
   e.currentTarget.setAttribute("aria-pressed", R.placeMode);
-  $("#rhelp").textContent = R.placeMode ? "Tavşan modu açık: dokunduğun yere tavşan konur" : "Dokun: ✕ işaretle · Çift dokun: tavşan koy";
+  setHelp();
   play("tap");
 });
 $("#rtool-hint").addEventListener("click", () => {
