@@ -35,3 +35,20 @@ test("blockedBy covers row, column, region and neighbours", () => {
   const b = blockedBy(n, regions, 12); // centre
   assert.ok(b.has(10) && b.has(2) && b.has(6) && b.has(18) && !b.has(12) && !b.has(0));
 });
+
+test("boards grow from 5x5 to 9x9 and get harder within each size", async () => {
+  const { R_WORLDS, searchEffort } = await import("../src/regions.js");
+  const sizes = [...Array(R_LEVEL_COUNT)].map((_, i) => regionLevel(i + 1).n);
+  assert.deepEqual([sizes[0], sizes[sizes.length - 1]], [5, 9]);
+  for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] >= sizes[i - 1], `size drops at level ${i + 1}`);
+  assert.deepEqual(R_WORLDS.map((w) => w.size), [5, 6, 7, 8, 9]);
+  for (const w of R_WORLDS) {
+    const eff = [];
+    for (let l = w.from; l <= w.to; l++) {
+      const { n, regions, difficulty } = regionLevel(l);
+      assert.equal(searchEffort(n, regions), difficulty, `stored difficulty is stale at ${l}`);
+      eff.push(difficulty);
+    }
+    for (let i = 1; i < eff.length; i++) assert.ok(eff[i] >= eff[i - 1], `${w.name} gets easier at step ${i}`);
+  }
+});

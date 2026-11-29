@@ -259,3 +259,16 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .shop-item.locked img { filter: grayscale(.2) opacity(.55); }
 .shop-item.selected { background: var(--pink); color: #fff; }
 .shop-item.selected .price { color: #fff; }
+
+/* buy confirmation */
+.shop-item.pending { background: #fff3b8; outline: 3px dashed var(--pink-deep); outline-offset: 2px; }
+.buy-bar {
+  display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; background: #fff0f8; padding: 10px;
+  box-shadow: 0 -3px 0 var(--ink), 0 3px 0 var(--ink), -3px 0 0 var(--ink), 3px 0 0 var(--ink); animation: card-in .25s;
+}
+.buy-bar > img { image-rendering: pixelated; }
+.buy-info { display: flex; flex-direction: column; text-align: left; gap: 2px; }
+.buy-info span { display: flex; align-items: center; gap: 4px; }
+.buy-actions { grid-column: 1 / -1; display: flex; gap: 6px; }
+.buy-actions .btn { flex: 1; margin: 4px; font-size: 18px; }
+.btn:disabled { background: #e4dcef; color: #9a8cb8; text-shadow: none; }

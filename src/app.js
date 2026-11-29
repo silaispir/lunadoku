@@ -567,8 +567,11 @@ function renderPieceTool() {
   fitPixels(img.parentElement);
 }
 
-// --- piece shop
+// --- piece shop: owned pieces are picked with one tap; locked ones need a "Satın al" confirmation
+let shopPending = null; // id of the locked piece waiting for confirmation
+
 function openShop() {
+  shopPending = null;
   renderShop();
   $("#shop").hidden = false;
   play("tap");
@@ -577,34 +580,67 @@ function renderShop() {
   $("#shop-grid").innerHTML = PIECES.map((p) => {
     const owned = ownsPiece(save, p), sel = save.piece === p.id;
     const label = sel ? "Seçili" : owned ? "Seç" : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
-    return `<button class="shop-item ${owned ? "" : "locked"} ${sel ? "selected" : ""}" data-piece="${p.id}">
+    return `<button class="shop-item ${owned ? "" : "locked"} ${sel ? "selected" : ""} ${shopPending === p.id ? "pending" : ""}" data-piece="${p.id}">
       <img src="${IMG.piece[p.id]}" data-px="16" data-size="48" alt="" /><span>${p.name}</span><span class="price">${label}</span></button>`;
   }).join("");
-  updateCoins();
-  fitPixels($("#shop-grid"));
-}
-$("#shop-grid").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-piece]");
-  if (!b) return;
-  const p = pieceOf(b.dataset.piece);
-  const res = choosePiece(save, p);
-  if (res === "poor") {
-    toast(`${p.name} için ${p.price - save.coins} coin daha gerekli`);
-    play("wrong");
-    return;
+  const bar = $("#buy-bar");
+  bar.hidden = !shopPending;
+  if (shopPending) {
+    const p = pieceOf(shopPending), short = p.price - save.coins;
+    $("#buy-img").src = IMG.piece[p.id];
+    $("#buy-name").textContent = p.name;
+    $("#buy-price").textContent = p.price;
+    const btn = $("#buy-confirm");
+    btn.disabled = short > 0;
+    btn.textContent = short > 0 ? `${short} coin daha gerekli` : "Satın al";
   }
+  updateCoins();
+  fitPixels($("#shop .card"));
+}
+function afterPieceChange() {
   persist();
-  play(res === "bought" ? "coin" : "tap");
-  if (res === "bought") toast(`${p.name} açıldı!`);
   renderShop();
   if (R && !$("#rgame").hidden) {
     renderPieceTool();
     setHelp();
     R.state.forEach((st, i) => st === "moon" && renderRCell(i));
   }
+}
+$("#shop-grid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-piece]");
+  if (!b) return;
+  const p = pieceOf(b.dataset.piece);
+  if (!ownsPiece(save, p)) {
+    shopPending = p.id; // ask first, never buy on the first tap
+    play("tap");
+    renderShop();
+    return;
+  }
+  shopPending = null;
+  choosePiece(save, p);
+  play("tap");
+  afterPieceChange();
+});
+$("#buy-confirm").addEventListener("click", () => {
+  if (!shopPending) return;
+  const p = pieceOf(shopPending);
+  if (choosePiece(save, p) !== "bought") {
+    play("wrong");
+    return;
+  }
+  shopPending = null;
+  play("coin");
+  toast(`${p.name} açıldı!`);
+  afterPieceChange();
+});
+$("#buy-cancel").addEventListener("click", () => {
+  shopPending = null;
+  play("tap");
+  renderShop();
 });
 $("#shop-close").addEventListener("click", () => {
   $("#shop").hidden = true;
+  shopPending = null;
   play("tap");
 });
 $("#open-shop").addEventListener("click", openShop);

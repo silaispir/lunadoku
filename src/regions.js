@@ -1,20 +1,34 @@
-// "Ay Bölgeleri": place one moon per row, column and coloured region; moons may not touch,
+// "Ay Bölgeleri": place one piece per row, column and coloured region; pieces may not touch,
 // not even diagonally. Pure logic, no DOM. A board is { n, regions: number[n*n], solution: number[n] }
-// where solution[r] is the column of the moon in row r.
+// where solution[r] is the column of the piece in row r.
+//
+// The 30 levels are generated ahead of time by tools/gen-regions.mjs into regions-data.js:
+// boards grow from 5x5 to 9x9 and, within each size, get harder (see searchEffort).
 import { rng, shuffle } from "./sudoku.js";
+import { R_LEVELS } from "./regions-data.js";
 
-export const R_LEVEL_COUNT = 30;
+export const R_LEVEL_COUNT = R_LEVELS.length;
 export const R_WORLDS = [
-  { name: "Hilal Çayırı", size: 5, from: 1, to: 10 },
-  { name: "Yarım Ay Gölü", size: 6, from: 11, to: 20 },
-  { name: "Dolunay Tepesi", size: 7, from: 21, to: 30 },
-];
+  { name: "Hilal Çayırı", size: 5 },
+  { name: "Yarım Ay Gölü", size: 6 },
+  { name: "Şişkin Ay Ormanı", size: 7 },
+  { name: "Dolunay Tepesi", size: 8 },
+  { name: "Yıldız Kalesi", size: 9 },
+].map((w) => {
+  const levels = R_LEVELS.map((l, i) => (l.n === w.size ? i + 1 : 0)).filter(Boolean);
+  return { ...w, from: Math.min(...levels), to: Math.max(...levels) };
+});
 
 export function rWorldOf(level) {
   return R_WORLDS.find((w) => level >= w.from && level <= w.to);
 }
 
-/** Random row->column placement where moons in neighbouring rows are not adjacent. */
+export function regionLevel(level) {
+  const d = R_LEVELS[level - 1];
+  return { level, n: d.n, regions: [...d.regions].map(Number), solution: d.solution, difficulty: d.difficulty };
+}
+
+/** Random row->column placement where pieces in neighbouring rows are not adjacent. */
 function placement(n, rand) {
   const cols = [];
   const used = new Set();
@@ -34,7 +48,7 @@ function placement(n, rand) {
   return cols;
 }
 
-/** Grow n regions from the moons by random flood fill. */
+/** Grow n regions from the pieces by random flood fill. */
 function growRegions(n, cols, rand) {
   const reg = new Array(n * n).fill(-1);
   let frontier = cols.map((c, r) => {
@@ -59,11 +73,12 @@ function growRegions(n, cols, rand) {
   return reg;
 }
 
-/** Count solutions up to `limit`. */
-export function countRegionSolutions(n, regions, limit = 2) {
+/** Row-by-row search. Returns { count (capped at limit), nodes visited }. */
+function search(n, regions, limit) {
   const cols = [], usedCol = new Set(), usedReg = new Set();
-  let count = 0;
+  let count = 0, nodes = 0;
   const go = (r) => {
+    nodes++;
     if (r === n) {
       count++;
       return;
@@ -77,12 +92,24 @@ export function countRegionSolutions(n, regions, limit = 2) {
     }
   };
   go(0);
-  return count;
+  return { count, nodes };
 }
 
-export function makeRegionPuzzle(n, seed) {
+export function countRegionSolutions(n, regions, limit = 2) {
+  return search(n, regions, limit).count;
+}
+
+/**
+ * Difficulty proxy: how much a full search has to explore to prove the solution is unique,
+ * normalised by board size so 7x7 and 9x9 numbers are comparable within a size only.
+ */
+export function searchEffort(n, regions) {
+  return search(n, regions, 2).nodes;
+}
+
+export function makeRegionPuzzle(n, seed, attempts = 20000) {
   const rand = rng(seed);
-  for (let attempt = 0; attempt < 5000; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const solution = placement(n, rand);
     const regions = growRegions(n, solution, rand);
     if (countRegionSolutions(n, regions, 2) === 1) return { n, regions, solution };
@@ -90,13 +117,7 @@ export function makeRegionPuzzle(n, seed) {
   throw new Error(`no unique ${n}x${n} board for seed ${seed}`);
 }
 
-const cache = new Map();
-export function regionLevel(level) {
-  if (!cache.has(level)) cache.set(level, { level, ...makeRegionPuzzle(rWorldOf(level).size, 5000 + level * 104729) });
-  return cache.get(level);
-}
-
-/** Cells a placed moon rules out: its row, column, region and 8 neighbours. */
+/** Cells a placed piece rules out: its row, column, region and 8 neighbours. */
 export function blockedBy(n, regions, i) {
   const r = Math.floor(i / n), c = i % n, out = new Set();
   for (let j = 0; j < n * n; j++) {

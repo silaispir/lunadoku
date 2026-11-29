@@ -8,8 +8,9 @@ Pembe, piksel ve ay temalı bir sudoku bulmaca oyunu. Telefonda tarayıcıdan oy
 
 ### Ay Bölgeleri
 - Her satıra, her sütuna ve her renkli bölgeye **bir ay tavşanı** koy. Tavşanlar birbirine değemez, çapraz bile.
-- Dokun: ✕ işaretle · Çift dokun (ya da Tavşan modu): tavşan koy. Doğru tavşan, ulaşamayacağı hücreleri otomatik ✕ ile işaretler.
-- 30 bölüm: Hilal Çayırı (5×5), Yarım Ay Gölü (6×6), Dolunay Tepesi (7×7). Her bölümün tek bir çözümü vardır.
+- Dokun: ✕ işaretle · Çift dokun (ya da Tek dokunuş modu): seçtiğin taşı koy. ✕ işaretlerini sadece sen koyarsın.
+- 30 bölüm, 5 dünya; tahta büyür ve bölümler zorlaşır: Hilal Çayırı 5×5 (1–3), Yarım Ay Gölü 6×6 (4–8), Şişkin Ay Ormanı 7×7 (9–15), Dolunay Tepesi 8×8 (16–22), Yıldız Kalesi 9×9 (23–30). Her bölümün tek bir çözümü vardır; her boyutun içinde bölümler çözücünün arama miktarına göre kolaydan zora dizilir.
+- **Taş Dükkânı:** çift dokununca konacak taşı seç. Ay Tavşanı ve Yıldız ücretsiz; diğerleri coin ile, "Satın al" onayıyla açılır.
 - Canlar, yıldızlar, coin, ipucu ve çıkartmalar sudoku ile ortaktır.
 
 ### Sudoku
@@ -31,7 +32,8 @@ Sonra `http://localhost:5173`. Telefonda oynamak için klasörü GitHub Pages gi
 | Dosya | Görev |
 |---|---|
 | `src/sudoku.js` | Bulmaca üretici, tek çözüm kontrolü yapan çözücü (4×4, 6×6, 9×9) |
-| `src/regions.js` | Ay Bölgeleri üretici ve tek çözüm kontrolü yapan çözücü |
+| `src/regions.js` | Ay Bölgeleri kuralları, tek çözüm kontrolü ve zorluk ölçümü |
+| `src/regions-data.js` | 30 hazır bölüm; `node tools/gen-regions.mjs` ile yeniden üretilir |
 | `src/levels.js` | Bölüm tablosu, yıldız/coin/çıkartma kuralları, kayıt |
 | `src/sprites.js` | Tüm piksel çizimler; şekil formüllerinden çizilip otomatik çerçevelenir |
 | `src/audio.js` | WebAudio ile ses efektleri (ses dosyası yok) |

@@ -78,7 +78,7 @@
         <h2>Ay Bölgeleri</h2>
         <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
       </header>
-      <p class="hint-text rules">Her satıra, sütuna ve renkli bölgeye <b>bir ay tavşanı</b>. Tavşanlar birbirine değemez, çapraz bile!</p>
+      <p class="hint-text rules">Her satıra, sütuna ve renkli bölgeye <b>bir taş</b>. Taşlar birbirine değemez, çapraz bile!</p>
       <div class="worlds" id="rworlds"></div>
     </section>
 
@@ -144,6 +144,14 @@
       <p class="hint-text">Çift dokununca konacak taşı seç. Kilitliler coin ile açılır.</p>
       <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
       <div class="shop-grid" id="shop-grid"></div>
+      <div class="buy-bar" id="buy-bar" hidden>
+        <img id="buy-img" data-px="16" data-size="40" alt="" />
+        <div class="buy-info"><strong id="buy-name"></strong><span><img class="coin-img" alt="" /><span id="buy-price"></span> coin</span></div>
+        <div class="buy-actions">
+          <button class="btn big" id="buy-confirm">Satın al</button>
+          <button class="btn ghost" id="buy-cancel">Vazgeç</button>
+        </div>
+      </div>
       <button class="btn big" id="shop-close">Tamam</button>
     </div>
   </div>
