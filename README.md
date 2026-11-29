@@ -15,7 +15,7 @@ Pembe, piksel ve ay temalı bir sudoku bulmaca oyunu. Telefonda tarayıcıdan oy
 
 ### Sudoku
 - **Rakam yerine semboller:** ay, yıldız, kalp, bulut, çiçek, gezegen, elmas, mantar, kurdele. Ana menüden "Rakamlar" açılırsa klasik sudoku gibi rakamlarla oynanır.
-- **30 bölüm, 3 dünya:** Pembe Bulutlar (4×4), Ay Bahçesi (6×6), Yıldız Sarayı (9×9). Her bölümün **tek bir çözümü** vardır ve her dünyanın sonuna doğru ipuçları azalır.
+- **30 bölüm, 4 dünya; tahta büyür ve bölümler zorlaşır:** Pembe Bulutlar 4×4 (1–4), Ay Bahçesi 6×6 (5–12), Bulut Kulesi 8×8 (13–20), Yıldız Sarayı 9×9 (21–30). Her bölümün **tek bir çözümü** vardır ve tahmin gerektirmeden, mantıkla çözülür. Her boyutun içinde bölümler insan gibi çözen bir puanlamaya göre (tek aday, gizli tek, ipucu sayısı) kolaydan zora dizilir.
 - **3 can:** yanlış sembol bir can götürür; canlar biterse bölüm baştan.
 - **Ödüller:** hatasız bitirince 3 yıldız; yıldızlar ve ✦ parıltı hücreleri coin kazandırır; coin ile ipucu alınır (15 coin). Her 3 bölümde bir yeni piksel çıkartma açılır (10 çıkartma).
 - **Not modu:** bir hücreye aday sembolleri küçük olarak işaretle.
@@ -31,7 +31,8 @@ Sonra `http://localhost:5173`. Telefonda oynamak için klasörü GitHub Pages gi
 ## Yapı
 | Dosya | Görev |
 |---|---|
-| `src/sudoku.js` | Bulmaca üretici, tek çözüm kontrolü yapan çözücü (4×4, 6×6, 9×9) |
+| `src/sudoku.js` | Bulmaca üretici, tek çözüm kontrolü ve zorluk puanı (4×4, 6×6, 8×8, 9×9) |
+| `src/sudoku-data.js` | 30 hazır sudoku bölümü; `node tools/gen-sudoku.mjs` ile yeniden üretilir |
 | `src/regions.js` | Ay Bölgeleri kuralları, tek çözüm kontrolü ve zorluk ölçümü |
 | `src/regions-data.js` | 30 hazır bölüm; `node tools/gen-regions.mjs` ile yeniden üretilir |
 | `src/levels.js` | Bölüm tablosu, yıldız/coin/çıkartma kuralları, kayıt |

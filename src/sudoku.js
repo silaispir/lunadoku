@@ -1,7 +1,7 @@
 // Sudoku generation and solving for 4x4, 6x6 and 9x9 boards. Pure, no DOM.
 // A grid is a flat array of length size*size; 0 = empty, 1..size = symbol.
 
-export const BOXES = { 4: [2, 2], 6: [2, 3], 9: [3, 3] }; // [box rows, box cols]
+export const BOXES = { 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3] }; // [box rows, box cols]
 
 export function rng(seed) {
   // mulberry32: small, fast, deterministic
@@ -132,4 +132,50 @@ export function makePuzzle(size, givens, seed) {
 
 export function isValidPlacement(grid, size, i, v) {
   return !peers(size)[i].some((p) => grid[p] === v);
+}
+
+/**
+ * How hard a puzzle is for a person, by replaying it with simple human techniques:
+ *  - naked single: a cell with only one possible symbol (1 point)
+ *  - hidden single: a symbol with only one possible cell in a row/column/box (3 points)
+ *  - when neither works, a guess is needed (25 points; the solver then fills one cell from the solution)
+ * Fewer clues and more advanced steps give a higher score.
+ */
+export function logicScore(puzzle, solution, size) {
+  const g = puzzle.slice();
+  const groupsList = groups(size);
+  let score = 0, guesses = 0, hidden = 0;
+  const cands = (i) => candidates(g, size, i);
+  for (;;) {
+    const empty = [...g.keys()].filter((i) => !g[i]);
+    if (!empty.length) break;
+    const naked = empty.find((i) => cands(i).length === 1);
+    if (naked !== undefined) {
+      g[naked] = cands(naked)[0];
+      score += 1;
+      continue;
+    }
+    let placed = false;
+    for (const grp of groupsList) {
+      for (let v = 1; v <= size && !placed; v++) {
+        if (grp.cells.some((i) => g[i] === v)) continue;
+        const spots = grp.cells.filter((i) => !g[i] && cands(i).includes(v));
+        if (spots.length === 1) {
+          g[spots[0]] = v;
+          placed = true;
+        }
+      }
+      if (placed) break;
+    }
+    if (placed) {
+      score += 3;
+      hidden++;
+      continue;
+    }
+    const i = empty.reduce((a, b) => (cands(b).length < cands(a).length ? b : a));
+    g[i] = solution[i];
+    score += 25;
+    guesses++;
+  }
+  return { score, hidden, guesses };
 }

@@ -1,26 +1,24 @@
 // Level table, scoring and save-game rules. Pure, no DOM.
-import { makePuzzle } from "./sudoku.js";
+// Sudoku levels are generated ahead of time by tools/gen-sudoku.mjs into sudoku-data.js:
+// boards grow 4x4 -> 6x6 -> 8x8 -> 9x9 and, within each size, get harder (logicScore).
+import { SUDOKU_LEVELS } from "./sudoku-data.js";
 
-export const LEVEL_COUNT = 30;
+export const LEVEL_COUNT = SUDOKU_LEVELS.length;
 export const MAX_LIVES = 3;
 export const HINT_COST = 15;
 
 export const WORLDS = [
-  { name: "Pembe Bulutlar", size: 4, from: 1, to: 8 },
-  { name: "Ay Bahçesi", size: 6, from: 9, to: 20 },
-  { name: "Yıldız Sarayı", size: 9, from: 21, to: 30 },
-];
+  { name: "Pembe Bulutlar", size: 4 },
+  { name: "Ay Bahçesi", size: 6 },
+  { name: "Bulut Kulesi", size: 8 },
+  { name: "Yıldız Sarayı", size: 9 },
+].map((w) => {
+  const levels = SUDOKU_LEVELS.map((l, i) => (l.size === w.size ? i + 1 : 0)).filter(Boolean);
+  return { ...w, from: Math.min(...levels), to: Math.max(...levels) };
+});
 
 export function worldOf(level) {
   return WORLDS.find((w) => level >= w.from && level <= w.to);
-}
-
-/** Clues shrink across each world: easy start, harder end. */
-export function givensFor(level) {
-  const w = worldOf(level);
-  const t = (level - w.from) / Math.max(1, w.to - w.from);
-  const [hi, lo] = { 4: [10, 5], 6: [22, 13], 9: [40, 27] }[w.size];
-  return Math.round(hi - (hi - lo) * t);
 }
 
 /** Cells that pay bonus coins when filled correctly ("parıltı" cells). */
@@ -35,8 +33,8 @@ function sparkleCells(puzzle, level) {
 const cache = new Map();
 export function levelPuzzle(level) {
   if (!cache.has(level)) {
-    const { size } = worldOf(level);
-    const p = makePuzzle(size, givensFor(level), 1000 + level * 7919);
+    const d = SUDOKU_LEVELS[level - 1];
+    const p = { size: d.size, puzzle: [...d.puzzle].map(Number), solution: [...d.solution].map(Number), score: d.score };
     cache.set(level, { level, ...p, sparkles: sparkleCells(p.puzzle, level) });
   }
   return cache.get(level);

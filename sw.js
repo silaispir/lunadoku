@@ -1,8 +1,8 @@
 // Offline support: network first (so updates arrive), cache as fallback.
-const CACHE = "lunadoku-v4";
+const CACHE = "lunadoku-v5";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
-  "src/app.js", "src/sudoku.js", "src/levels.js", "src/regions.js", "src/regions-data.js", "src/sprites.js", "src/audio.js",
+  "src/app.js", "src/sudoku.js", "src/levels.js", "src/regions.js", "src/regions-data.js", "src/sudoku-data.js", "src/sprites.js", "src/audio.js",
   "fonts/pixelify-sans-latin-400-normal.woff2", "fonts/pixelify-sans-latin-700-normal.woff2",
   "fonts/pixelify-sans-latin-ext-400-normal.woff2", "fonts/pixelify-sans-latin-ext-700-normal.woff2",
   "icons/icon-192.png", "icons/icon-512.png",

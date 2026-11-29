@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { countSolutions, groups, isValidPlacement, makePuzzle, peers } from "../src/sudoku.js";
+import { countSolutions, groups, isValidPlacement, logicScore, makePuzzle, peers } from "../src/sudoku.js";
 import {
-  LEVEL_COUNT, WORLDS, givensFor, isUnlocked, levelPuzzle, newSave, recordWin, spendHint, starsFor,
+  LEVEL_COUNT, WORLDS, isUnlocked, levelPuzzle, newSave, recordWin, spendHint, starsFor,
   stickersUnlocked, HINT_COST,
 } from "../src/levels.js";
 
@@ -13,6 +13,7 @@ function isSolved(grid, size) {
 test("peers: each cell has the right number of peers", () => {
   assert.equal(peers(4)[0].length, 7); // 3 row + 3 col + 1 extra box
   assert.equal(peers(6)[0].length, 12); // 5 + 5 + 2
+  assert.equal(peers(8)[0].length, 17); // 7 row + 7 column + 3 more in the 2x4 box
   assert.equal(peers(9)[0].length, 20);
 });
 
@@ -25,16 +26,26 @@ test("every level is a valid puzzle with exactly one solution", () => {
     p.puzzle.forEach((v, i) => v && assert.equal(v, p.solution[i]));
     assert.equal(countSolutions(p.puzzle, p.size, 2), 1, `level ${level} not unique`);
     const givens = p.puzzle.filter(Boolean).length;
-    assert.ok(givens >= givensFor(level), `level ${level}: ${givens} givens`);
     assert.ok(givens < n, "has something to solve");
+    const s = logicScore(p.puzzle, p.solution, p.size);
+    assert.equal(s.guesses, 0, `level ${level} needs a guess`);
+    assert.equal(s.score, p.score, `level ${level}: stored score is stale`);
     p.sparkles.forEach((i) => assert.equal(p.puzzle[i], 0));
   }
 });
 
-test("levels are deterministic and get harder", () => {
+test("generation is deterministic", () => {
   const a = makePuzzle(6, 16, 42), b = makePuzzle(6, 16, 42);
   assert.deepEqual(a.puzzle, b.puzzle);
-  for (const w of WORLDS) assert.ok(givensFor(w.from) > givensFor(w.to));
+});
+
+test("boards grow 4x4 to 9x9 and get harder within each size", () => {
+  const sizes = [...Array(LEVEL_COUNT)].map((_, i) => levelPuzzle(i + 1).size);
+  for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] >= sizes[i - 1], `size drops at level ${i + 1}`);
+  assert.deepEqual(WORLDS.map((w) => w.size), [4, 6, 8, 9]);
+  for (const w of WORLDS)
+    for (let l = w.from + 1; l <= w.to; l++)
+      assert.ok(levelPuzzle(l).score >= levelPuzzle(l - 1).score, `${w.name} gets easier at level ${l}`);
 });
 
 test("isValidPlacement checks row, column and box", () => {

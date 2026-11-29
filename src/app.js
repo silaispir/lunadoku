@@ -1,5 +1,5 @@
 // UI: screens, board interaction, rewards and animations.
-import { groups, peers } from "./sudoku.js";
+import { BOXES, groups, peers } from "./sudoku.js";
 import {
   HINT_COST, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, clearedCount, isUnlocked, levelPuzzle,
   choosePiece, newSave, ownsPiece, recordWin, spendHint, stickersUnlocked, worldOf,
@@ -198,7 +198,7 @@ function symbolHTML(v, cls = "sym") {
 }
 
 function buildBoard() {
-  const n = G.size, [br, bc] = { 4: [2, 2], 6: [2, 3], 9: [3, 3] }[n];
+  const n = G.size, [br, bc] = BOXES[n];
   const board = $("#board");
   board.style.setProperty("--n", n);
   board.innerHTML = "";
@@ -239,7 +239,7 @@ function renderCell(i) {
 
 function buildPad() {
   const pad = $("#pad");
-  pad.style.setProperty("--cols", G.size === 9 ? 5 : G.size === 6 ? 6 : 4);
+  pad.style.setProperty("--cols", { 4: 4, 6: 6, 8: 4, 9: 5 }[G.size]);
   pad.innerHTML = "";
   for (let v = 1; v <= G.size; v++) {
     const b = document.createElement("button");
