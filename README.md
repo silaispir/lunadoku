@@ -16,8 +16,8 @@ Pembe, piksel ve ay temalı bir sudoku bulmaca oyunu. Telefonda tarayıcıdan oy
 ### Skor Tablosu
 
 - Takma adını yaz; her yıldız, tahtanın her satırı için 10 puan getirir (büyük tahtalar daha çok puan).
-- Puanlar `api/scores.js` üzerinden bir Redis sıralı kümesinde tutulur. Veritabanı bağlı değilse oyun puanı yalnızca cihazda saklar ve bunu söyler.
-- Kurulum: Vercel panelinde proje → Storage → Upstash for Redis (ücretsiz) → projeye bağla. `KV_REST_API_URL` ve `KV_REST_API_TOKEN` değişkenleri otomatik eklenir.
+- Puanlar `api/scores.js` üzerinden bir Neon Postgres tablosunda tutulur (Neon HTTP SQL uç noktası, ek paket yok). Veritabanı bağlı değilse oyun puanı yalnızca cihazda saklar ve bunu söyler.
+- Kurulum: Vercel panelinde proje → Storage → Neon (ücretsiz) → projeye bağla. `DATABASE_URL` otomatik eklenir; tablolar ilk istekte kendiliğinden oluşur.
 
 ### Sudoku
 - **Rakam yerine semboller:** ay, yıldız, kalp, bulut, çiçek, gezegen, elmas, mantar, kurdele. Ana menüden "Rakamlar" açılırsa klasik sudoku gibi rakamlarla oynanır.
@@ -42,7 +42,7 @@ Sonra `http://localhost:5173`. Telefonda oynamak için klasörü GitHub Pages gi
 | `src/regions.js` | Ay Bölgeleri kuralları, tek çözüm kontrolü ve zorluk ölçümü |
 | `src/regions-data.js` | 60 hazır bölüm; `node tools/gen-regions.mjs` ile yeniden üretilir |
 | `src/levels.js` | Bölüm tablosu, yıldız/coin/ipucu/puan/çıkartma kuralları, kayıt |
-| `api/scores.js` | Skor tablosu API'si (Vercel fonksiyonu, Upstash Redis) |
+| `api/scores.js` | Skor tablosu API'si (Vercel fonksiyonu, Neon Postgres) |
 | `tools/make-icon.py` | 32×32 piksel uygulama simgesini çizer |
 | `src/sprites.js` | Tüm piksel çizimler; şekil formüllerinden çizilip otomatik çerçevelenir |
 | `src/audio.js` | WebAudio ile ses efektleri (ses dosyası yok) |
