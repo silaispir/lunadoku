@@ -1,4 +1,4 @@
-// Generates src/sudoku-data.js: 30 sudoku levels that grow from 4x4 to 9x9 and get harder
+// Generates src/sudoku-data.js: 60 sudoku levels that grow from 4x4 to 9x9 and get harder
 // within each size. Run with: node tools/gen-sudoku.mjs
 // For each size it makes candidates across a range of clue counts, scores each one with
 // logicScore (how a person would solve it), keeps only boards solvable without guessing,
@@ -7,26 +7,28 @@ import { writeFileSync } from "node:fs";
 import { countSolutions, logicScore, makePuzzle } from "../src/sudoku.js";
 
 const PLAN = [
-  { size: 4, levels: 4, givens: [10, 4] },
-  { size: 6, levels: 8, givens: [22, 12] },
-  { size: 8, levels: 8, givens: [34, 20] },
-  { size: 9, levels: 10, givens: [42, 24] },
-];
-const PER_GIVENS = 6; // candidates per clue count
+  { size: 4, levels: 6, givens: [10, 4], per: 14 },
+  { size: 6, levels: 14, givens: [22, 11], per: 10 },
+  { size: 8, levels: 16, givens: [34, 19], per: 8 },
+  { size: 9, levels: 24, givens: [42, 23], per: 8 },
+]; // per = candidates tried per clue count
 
 const out = [];
-for (const { size, levels, givens: [hi, lo] } of PLAN) {
+for (const { size, levels, givens: [hi, lo], per } of PLAN) {
   const t = Date.now();
-  const pool = [];
+  const pool = [], seen = new Set();
   for (let g = hi; g >= lo; g--)
-    for (let k = 0; k < PER_GIVENS; k++) {
+    for (let k = 0; k < per; k++) {
       const p = makePuzzle(size, g, size * 1000003 + g * 1009 + k * 7919);
-      if (countSolutions(p.puzzle, size, 2) !== 1) continue;
+      const key = p.puzzle.join("");
+      if (seen.has(key) || countSolutions(p.puzzle, size, 2) !== 1) continue; // no duplicate boards
+      seen.add(key);
       const s = logicScore(p.puzzle, p.solution, size);
       if (s.guesses > 0) continue; // every level must be solvable by logic alone, never by guessing
       pool.push({ ...p, givens: p.puzzle.filter(Boolean).length, ...s });
     }
   pool.sort((a, b) => a.score - b.score || b.givens - a.givens);
+  if (pool.length < levels) throw new Error(`${size}x${size}: only ${pool.length} candidates for ${levels} levels`);
   const picked = [];
   for (let i = 0; i < levels; i++) {
     const p = pool[Math.round((i / (levels - 1)) * (pool.length - 1))];

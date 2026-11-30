@@ -1,8 +1,8 @@
 // UI: screens, board interaction, rewards and animations.
 import { BOXES, groups, peers } from "./sudoku.js";
 import {
-  HINT_COST, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, clearedCount, isUnlocked, levelPuzzle,
-  choosePiece, newSave, ownsPiece, recordWin, spendHint, stickersUnlocked, worldOf,
+  HINT_PACKS, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, buyHints, clearedCount, isUnlocked, levelPuzzle,
+  choosePiece, newSave, ownsPiece, pieceUnlocked, recordWin, scoreOf, spendHint, stickersUnlocked, worldOf,
 } from "./levels.js";
 import { COIN, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
 import { play, setSound } from "./audio.js";
@@ -68,8 +68,9 @@ setSound(save.sound);
 function show(id) {
   $$(".screen").forEach((s) => (s.hidden = s.id !== id));
   $$(".modal").forEach((m) => (m.hidden = true));
-  ({ home: renderHome, map: renderMap, rmap: renderRMap, stickers: renderStickers }[id] || (() => {}))();
+  ({ home: renderHome, map: renderMap, rmap: renderRMap, stickers: renderStickers, scores: renderScores }[id] || (() => {}))();
   updateCoins();
+  stagger($$(`#${id} .stagger > *`));
 }
 document.addEventListener("click", (e) => {
   const go = e.target.closest("[data-go]");
@@ -83,6 +84,7 @@ document.addEventListener("click", (e) => {
 function updateCoins() {
   $$("[data-coins]").forEach((el) => (el.textContent = save.coins));
   $$(".coin-img").forEach((el) => (el.src = IMG.coin));
+  renderHints();
 }
 
 function toast(text) {
@@ -134,6 +136,13 @@ $("#toggle-numbers").addEventListener("click", () => {
 });
 
 // --- level map
+function worldHTML(w, levels, starsOf) {
+  let got = 0;
+  for (let l = w.from; l <= w.to; l++) got += starsOf(l) || 0;
+  const max = (w.to - w.from + 1) * 3;
+  return `<div class="world"><h3>${w.name} <small>${w.size}×${w.size}</small><span class="wstars">★ ${got}/${max}</span></h3>
+    <div class="wbar"><i style="width:${(got / max) * 100}%"></i></div><div class="levels stagger">${levels.join("")}</div></div>`;
+}
 function renderMap() {
   const next = nextLevel();
   $("#worlds").innerHTML = WORLDS.map((w) => {
@@ -143,7 +152,7 @@ function renderMap() {
       const cls = !isUnlocked(save, l) ? "locked" : l === next && !s ? "next" : "";
       levels.push(`<button class="level ${cls}" data-level="${l}">${l}<span class="lstars">${"★".repeat(s)}</span></button>`);
     }
-    return `<div class="world"><h3>${w.name} <small>${w.size}×${w.size}</small></h3><div class="levels">${levels.join("")}</div></div>`;
+    return worldHTML(w, levels, (l) => save.stars[l]);
   }).join("");
 }
 $("#worlds").addEventListener("click", (e) => {
@@ -190,6 +199,8 @@ function startLevel(level) {
   buildBoard();
   buildPad();
   renderHearts();
+  renderProgress();
+  stagger($$("#board .cell"), 6);
   select(G.grid.findIndex((v) => !v));
 }
 
@@ -297,11 +308,15 @@ function place(i, v, { hinted = false } = {}) {
   animate(i, hinted ? "hinted" : "pop");
   if (G.sparkles.has(i) && !hinted) {
     G.sparklesEarned++;
-    toast("Parıltı! +5 coin");
+    setTimeout(() => floatText($(`#board .cell[data-i="${i}"]`), "✦ +5 coin"), 250);
     setTimeout(() => play("coin"), 120);
   }
+  const cellEl = $(`#board .cell[data-i="${i}"]`);
+  burst(cellEl);
   const done = groups(G.size).filter((g) => g.cells.includes(i) && g.cells.every((c) => G.grid[c]));
   done.forEach((g) => g.cells.forEach((c, k) => setTimeout(() => animate(c, "glow"), k * 35)));
+  if (done.length) floatText(cellEl, done.length > 1 ? `${done.length}x combo!` : { row: "Satır tamam!", col: "Sütun tamam!", box: "Kutu tamam!" }[done[0].kind]);
+  renderProgress();
   play(done.length ? "group" : "place");
   renderPad();
   select(i);
@@ -360,14 +375,52 @@ $("#tool-hint").addEventListener("click", () => {
   let i = G.selected;
   if (i < 0 || G.grid[i]) i = G.grid.findIndex((v) => !v);
   if (i < 0) return;
+  useHint(() => place(i, G.solution[i], { hinted: true }));
+});
+
+// --- hints: a stock of hints; when it is empty the hint shop opens and more are bought with coins
+function renderHints() {
+  $$("[data-hints]").forEach((el) => {
+    el.textContent = save.hints > 0 ? save.hints : "+";
+    el.classList.toggle("empty", !(save.hints > 0));
+  });
+}
+function useHint(apply) {
   if (!spendHint(save)) {
-    toast(`İpucu için ${HINT_COST} coin gerekli`);
+    openHintShop();
+    return;
+  }
+  persist();
+  renderHints();
+  apply();
+}
+function openHintShop() {
+  $("#hint-packs").innerHTML = HINT_PACKS.map((p) => `
+    <div class="pack"><span class="pack-n">✦ ${p.hints} ipucu</span>
+      <button class="btn big pack-buy" data-pack="${p.id}" ${save.coins < p.price ? "disabled" : ""}>
+        Satın al · <img class="coin-img" src="${IMG.coin}" alt="" />${p.price}</button></div>`).join("");
+  $("#hint-left").textContent = save.hints || 0;
+  updateCoins();
+  $("#hintshop").hidden = false;
+  play("tap");
+}
+$("#hint-packs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pack]");
+  if (!b || b.disabled) return;
+  const pack = HINT_PACKS.find((p) => p.id === b.dataset.pack);
+  if (!buyHints(save, pack)) {
     play("wrong");
     return;
   }
   persist();
-  updateCoins();
-  place(i, G.solution[i], { hinted: true });
+  play("coin");
+  toast(`+${pack.hints} ipucu`);
+  renderHints();
+  openHintShop();
+});
+$("#hintshop-close").addEventListener("click", () => {
+  $("#hintshop").hidden = true;
+  play("tap");
 });
 
 document.addEventListener("keydown", (e) => {
@@ -385,7 +438,18 @@ document.addEventListener("keydown", (e) => {
 // --- end of level
 function win() {
   G.over = true;
-  celebrate(recordWin(save, G.level, { mistakes: G.mistakes, sparkles: G.sparklesEarned }), G.level < LEVEL_COUNT);
+  finishLevel("stars", G.level, { mistakes: G.mistakes, sparkles: G.sparklesEarned }, G.level < LEVEL_COUNT);
+}
+
+/** Records a win in either mode, then shows stars, coins, points and anything newly unlocked. */
+function finishLevel(key, level, stats, hasNext) {
+  const piecesBefore = new Set(PIECES.filter((p) => p.unlock && pieceUnlocked(save, p)).map((p) => p.id));
+  const scoreBefore = scoreOf(save);
+  const result = recordWin(save, level, stats, key);
+  result.points = scoreOf(save) - scoreBefore;
+  result.newPiece = PIECES.find((p) => p.unlock && pieceUnlocked(save, p) && !piecesBefore.has(p.id)) || null;
+  celebrate(result, hasNext);
+  submitScore();
 }
 
 function celebrate(result, hasNext) {
@@ -394,6 +458,14 @@ function celebrate(result, hasNext) {
   confetti();
   const m = $("#win");
   m.hidden = false;
+  $("#win-points").textContent = result.points ? `+${result.points} puan · toplam ${scoreOf(save)}` : `Toplam puan ${scoreOf(save)}`;
+  const np = $("#win-piece");
+  np.hidden = !result.newPiece;
+  if (result.newPiece) {
+    $("#win-piece-img").src = IMG.piece[result.newPiece.id];
+    $("#win-piece-name").textContent = result.newPiece.name;
+    fitPixels(np);
+  }
   $("#win-stars").innerHTML = [0, 1, 2].map(() => `<img src="${IMG.star}" alt="" />`).join("");
   $$("#win-stars img").forEach((img, k) =>
     setTimeout(() => {
@@ -486,7 +558,7 @@ function renderRMap() {
       const cls = !isRegionUnlocked(save, l) ? "locked" : l === next && !s ? "next" : "";
       levels.push(`<button class="level ${cls}" data-rlevel="${l}">${l}<span class="lstars">${"★".repeat(s)}</span></button>`);
     }
-    return `<div class="world"><h3>${w.name} <small>${w.size}×${w.size}</small></h3><div class="levels">${levels.join("")}</div></div>`;
+    return worldHTML(w, levels, (l) => rs[l]);
   }).join("");
 }
 $("#rworlds").addEventListener("click", (e) => {
@@ -518,6 +590,8 @@ function startRLevel(level) {
   renderPieceTool();
   buildRBoard();
   renderRHearts();
+  renderProgress();
+  stagger($$("#rboard .rcell"), 8);
 }
 
 function buildRBoard() {
@@ -577,12 +651,19 @@ function openShop() {
   play("tap");
 }
 function renderShop() {
-  $("#shop-grid").innerHTML = PIECES.map((p) => {
-    const owned = ownsPiece(save, p), sel = save.piece === p.id;
-    const label = sel ? "Seçili" : owned ? "Seç" : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
-    return `<button class="shop-item ${owned ? "" : "locked"} ${sel ? "selected" : ""} ${shopPending === p.id ? "pending" : ""}" data-piece="${p.id}">
+  const item = (p) => {
+    const owned = ownsPiece(save, p), sel = save.piece === p.id, earned = pieceUnlocked(save, p);
+    const label = sel ? "Seçili" : owned ? "Seç" : !earned ? `🔒 ${p.unlock} bölüm` : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
+    const cls = [owned ? "" : "locked", earned ? "" : "sealed", sel ? "selected" : "", shopPending === p.id ? "pending" : ""].join(" ");
+    return `<button class="shop-item ${cls}" data-piece="${p.id}">
       <img src="${IMG.piece[p.id]}" data-px="16" data-size="48" alt="" /><span>${p.name}</span><span class="price">${label}</span></button>`;
-  }).join("");
+  };
+  const cleared = clearedCount(save);
+  $("#shop-grid").innerHTML = `
+    <h4 class="shop-h">Bölüm ödülleri <small>${cleared} bölüm bitti</small></h4>
+    ${PIECES.filter((p) => !p.price).map(item).join("")}
+    <h4 class="shop-h">Coin ile</h4>
+    ${PIECES.filter((p) => p.price).map(item).join("")}`;
   const bar = $("#buy-bar");
   bar.hidden = !shopPending;
   if (shopPending) {
@@ -610,6 +691,11 @@ $("#shop-grid").addEventListener("click", (e) => {
   const b = e.target.closest("[data-piece]");
   if (!b) return;
   const p = pieceOf(b.dataset.piece);
+  if (!pieceUnlocked(save, p)) {
+    toast(`${p.unlock} bölüm bitirince açılır (${p.unlock - clearedCount(save)} kaldı)`);
+    play("wrong");
+    return;
+  }
   if (!ownsPiece(save, p)) {
     shopPending = p.id; // ask first, never buy on the first tap
     play("tap");
@@ -687,12 +773,14 @@ function placeMoon(i, { hinted = false } = {}) {
   R.state[i] = "moon";
   renderRCell(i);
   rAnimate(i, hinted ? "hinted" : "pop");
+  burst($(`#rboard .rcell[data-i="${i}"]`));
+  renderProgress();
   const g = R.regions[i];
   R.regions.forEach((v, j) => v === g && setTimeout(() => rAnimate(j, "glow"), 40));
   play("group");
   if (R.state.filter((s) => s === "moon").length === n) {
     R.over = true;
-    setTimeout(() => celebrate(recordWin(save, R.level, { mistakes: R.mistakes, sparkles: 0 }, "rstars"), R.level < R_LEVEL_COUNT), 650);
+    setTimeout(() => finishLevel("rstars", R.level, { mistakes: R.mistakes, sparkles: 0 }, R.level < R_LEVEL_COUNT), 650);
   }
 }
 
@@ -724,19 +812,156 @@ $("#rtool-hint").addEventListener("click", () => {
   if (!R || R.over) return;
   const row = R.solution.findIndex((c, r) => R.state[r * R.n + c] !== "moon");
   if (row < 0) return;
-  if (!spendHint(save)) {
-    toast(`İpucu için ${HINT_COST} coin gerekli`);
+  const i = row * R.n + R.solution[row];
+  useHint(() => {
+    R.state[i] = "";
+    placeMoon(i, { hinted: true });
+  });
+});
+
+// =====================================================================
+// Skor tablosu: players pick a nickname; their best score goes to /api/scores.
+// =====================================================================
+const API = location.hostname.endsWith("github.io") ? "https://lunadoku.vercel.app/api/scores" : "api/scores";
+let lastBoard = null;
+
+function playerId() {
+  if (!save.playerId) {
+    save.playerId = crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    persist();
+  }
+  return save.playerId;
+}
+
+async function callBoard(method = "GET") {
+  const opts = method === "POST"
+    ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: playerId(), name: save.name, score: scoreOf(save) }) }
+    : {};
+  const url = method === "GET" ? `${API}?id=${encodeURIComponent(playerId())}` : API;
+  const res = await fetch(url, { ...opts, cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.enabled) throw new Error(res.status === 503 ? "off" : "net");
+  return data;
+}
+
+function submitScore() {
+  if (!save.name) return;
+  callBoard("POST").then((d) => (lastBoard = d)).catch(() => {});
+}
+
+function renderScores() {
+  const score = scoreOf(save);
+  $("#my-score").textContent = score;
+  $("#my-name").textContent = save.name || "Takma adın yok";
+  $("#name-form").hidden = !!save.name && !renderScores.editing;
+  $("#name-input").value = save.name;
+  $("#my-rank").textContent = lastBoard?.me ? `#${lastBoard.me.rank}` : "–";
+  const list = $("#score-list"), status = $("#score-status");
+  if (!lastBoard) {
+    list.innerHTML = [...Array(5)].map(() => `<li class="row skeleton"><span></span><span></span><span></span></li>`).join("");
+  }
+  status.textContent = "Yükleniyor…";
+  callBoard(save.name ? "POST" : "GET")
+    .then((d) => {
+      lastBoard = d;
+      $("#my-rank").textContent = d.me ? `#${d.me.rank}` : "–";
+      status.textContent = d.top.length ? "Her yıldız, tahtanın her satırı için 10 puan." : "Henüz kimse yok, ilk sen ol!";
+      list.innerHTML = d.top.map((r, k) => `
+        <li class="row ${r.me ? "me" : ""}" style="--i:${k}">
+          <span class="rank r${r.rank}">${r.rank}</span><span class="who">${escapeHTML(r.name)}</span><span class="pts">${r.score}</span>
+        </li>`).join("");
+    })
+    .catch((err) => {
+      list.innerHTML = "";
+      status.textContent = err.message === "off"
+        ? "Çevrimiçi tablo henüz açılmadı. Puanın bu cihazda saklanıyor."
+        : "Bağlantı yok. Puanın bu cihazda saklanıyor, sonra gönderilecek.";
+    });
+}
+const escapeHTML = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+$("#name-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("#name-input").value.normalize("NFC").replace(/[^\p{L}\p{N} _.-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 14);
+  if (name.length < 2) {
+    toast("En az 2 harf yaz");
     play("wrong");
     return;
   }
+  save.name = name;
+  renderScores.editing = false;
   persist();
-  updateCoins();
-  const i = row * R.n + R.solution[row];
-  R.state[i] = "";
-  placeMoon(i, { hinted: true });
+  play("coin");
+  renderScores();
+});
+$("#edit-name").addEventListener("click", () => {
+  renderScores.editing = true;
+  $("#name-form").hidden = false;
+  $("#name-input").focus();
+  play("tap");
 });
 
+// =====================================================================
+// Looks: twinkling pixel sky, staggered entrances, sparkle bursts
+// =====================================================================
+function buildSky() {
+  const sky = $("#sky");
+  const rand = (a, b) => a + Math.random() * (b - a);
+  sky.innerHTML =
+    [...Array(26)].map(() => `<i class="twinkle" style="left:${rand(0, 100)}%;top:${rand(0, 100)}%;--d:${rand(1.6, 4).toFixed(2)}s;--t:${rand(0, 4).toFixed(2)}s;--s:${Math.random() < 0.3 ? 3 : 2}"></i>`).join("") +
+    [0, 1, 2].map((k) => `<img class="drift" src="${IMG.sym[3]}" alt="" style="top:${12 + k * 30}%;--d:${38 + k * 14}s;--t:-${k * 13}s;width:${48 + k * 10}px" />`).join("");
+}
+
+/** Stagger the entrance of a list of elements. */
+function stagger(els, step = 28) {
+  els.forEach((el, k) => {
+    el.style.setProperty("--delay", `${Math.min(k * step, 600)}ms`);
+    el.classList.remove("enter");
+    void el.offsetWidth;
+    el.classList.add("enter");
+  });
+}
+
+/** A small burst of pixel sparkles from the middle of an element. */
+function burst(el, colors = ["#ffd36b", "#ff9cc8", "#fff", "#c6abff"]) {
+  if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = el.getBoundingClientRect();
+  const layer = $("#fx");
+  for (let k = 0; k < 10; k++) {
+    const p = document.createElement("i");
+    const a = (k / 10) * Math.PI * 2 + Math.random() * 0.4, d = 22 + Math.random() * 26;
+    p.className = "spark";
+    p.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;background:${colors[k % colors.length]}`;
+    layer.appendChild(p);
+    setTimeout(() => p.remove(), 650);
+  }
+}
+
+/** Floating text such as "+5" or "Satır tamam!" rising from an element. */
+function floatText(el, text) {
+  const r = el.getBoundingClientRect();
+  const t = document.createElement("span");
+  t.className = "float-text";
+  t.textContent = text;
+  t.style.left = `${r.left + r.width / 2}px`;
+  t.style.top = `${r.top}px`;
+  $("#fx").appendChild(t);
+  setTimeout(() => t.remove(), 1100);
+}
+
+function renderProgress() {
+  if (G && !$("#game").hidden) {
+    const empty0 = G.given.filter((g) => !g).length;
+    const left = G.grid.filter((v) => !v).length;
+    $("#progress-fill").style.width = `${empty0 ? ((empty0 - left) / empty0) * 100 : 100}%`;
+  }
+  if (R && !$("#rgame").hidden) {
+    $("#rprogress-fill").style.width = `${(R.state.filter((s) => s === "moon").length / R.n) * 100}%`;
+  }
+}
+
 // --- boot
+buildSky();
 show("home");
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});

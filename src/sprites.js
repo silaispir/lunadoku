@@ -270,15 +270,122 @@ const HEART = fromRows([
   "................",
 ]);
 
-/** Pieces the player can put on the board; some are bought with coins. */
+const CAT = fromRows([
+  "................",
+  ".oo..........oo.",
+  ".opo........opo.",
+  ".oppo......oppo.",
+  ".ollloooooolllo.",
+  "olwllllllllllllo",
+  "ollllllllllllllo",
+  "olloolllllloollo",
+  "olloolllllloollo",
+  "ollllllllllllllo",
+  "opllllloolllllpo",
+  "olllllollolllllo",
+  "olllllloollllllo",
+  ".ollllllllllllo.",
+  "..oolllllllloo..",
+  "....oooooooo....",
+]);
+
+const line = (x, y, x1, y1, x2, y2, w = 0.7) => {
+  const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(x - x1 - t * dx, y - y1 - t * dy) <= w;
+};
+const M = 16;
+const MOON = make(M, M, (x, y) => {
+  if (!inCircle(x, y, 7.6, 8.4, 6.6) || inCircle(x, y, 11.2, 5.8, 5.4)) return null;
+  return inCircle(x, y, 4, 12, 1) || inCircle(x, y, 3.2, 7.6, 0.8) ? "Y" : x + y > 14.5 ? "Y" : "y";
+});
+const CHERRY = make(M, M, (x, y) => {
+  if (inCircle(x, y, 4.6, 11.4, 3) || inCircle(x, y, 11.2, 11, 3)) return inCircle(x, y, 3.8, 10.4, 0.8) || inCircle(x, y, 10.4, 10, 0.8) ? "w" : "r";
+  if (inEllipse(x, y, 11.4, 2.8, 2.6, 1.3)) return "g";
+  if (line(x, y, 4.8, 8.6, 9.6, 2.4) || line(x, y, 11, 8.2, 9.6, 2.4)) return "G";
+  return null;
+});
+const TULIP = make(M, M, (x, y) => {
+  if (y < 8.5 && inPolygon(x, y, [[3, 2], [5.5, 4.5], [8, 1.5], [10.5, 4.5], [13, 2], [12.6, 6], [11, 8.5], [5, 8.5], [3.4, 6]]))
+    return x > 9.5 ? "P" : "p";
+  if (y >= 8.5 && x > 7.2 && x < 8.8 && y < 15) return "G";
+  if (inEllipse(x, y, 5, 12, 2.6, 1.2) || inEllipse(x, y, 11, 11.6, 2.6, 1.2)) return "g";
+  return null;
+});
+const SUN = make(M, M, (x, y) => {
+  if (inCircle(x, y, 8, 8, 4.2)) {
+    if ((y > 7 && y < 8 && (Math.floor(x) === 6 || Math.floor(x) === 9))) return "o";
+    if (y > 9 && y < 10 && (Math.floor(x) === 5 || Math.floor(x) === 10)) return "p";
+    return inCircle(x, y, 6.2, 5.6, 0.8) ? "w" : "y";
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    if (inCircle(x, y, 8 + 6.2 * Math.cos(a), 8 + 6.2 * Math.sin(a), 1.25)) return "Y";
+  }
+  return null;
+}, { shine: false });
+const PLANET = make(M, M, (x, y) => {
+  const ring = inEllipse(x, y, 8, 9, 7.6, 2) && !inEllipse(x, y, 8, 9, 5.8, 1);
+  if (ring && (y > 8.6 || !inCircle(x, y, 8, 8, 4.8))) return "Y";
+  if (inCircle(x, y, 8, 8, 4.8)) return y < 6 ? "l" : y < 8.6 ? "L" : "l";
+  if (inCircle(x, y, 14, 2.4, 0.9)) return "y";
+  return null;
+});
+const GHOST = make(M, M, (x, y) => {
+  const body = (y < 7.5 && inCircle(x, y, 8, 7.5, 6)) || (y >= 7.5 && x > 2 && x < 14 && y < 13 + Math.sin(x * 1.6) * 1.2);
+  if (!body) return null;
+  if (inEllipse(x, y, 5.8, 7.2, 0.8, 1.2) || inEllipse(x, y, 10.2, 7.2, 0.8, 1.2)) return "o";
+  if (inEllipse(x, y, 4.4, 9.4, 1, 0.6) || inEllipse(x, y, 11.6, 9.4, 1, 0.6)) return "p";
+  if (inEllipse(x, y, 8, 10, 0.8, 0.6)) return "o";
+  return x > 11.5 ? "l" : "w";
+});
+const CROWN = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[1.5, 13.5], [1.5, 4], [5, 8], [8, 2.5], [11, 8], [14.5, 4], [14.5, 13.5]])) {
+    if (inCircle(x, y, 8, 10.6, 1.4)) return "r";
+    if (inCircle(x, y, 4.2, 11, 0.9) || inCircle(x, y, 11.8, 11, 0.9)) return "b";
+    return y > 12.5 ? "Y" : "y";
+  }
+  return null;
+});
+const GEM = make(M, M, (x, y) => {
+  if (!inPolygon(x, y, [[4, 3], [12, 3], [15, 6.5], [8, 14.5], [1, 6.5]])) return null;
+  if (y < 6.5) return x < 6 || x > 10 ? "b" : "w";
+  return x < 8 ? "B" : "b";
+});
+const CLOVER = make(M, M, (x, y) => {
+  // three heart-shaped leaves around a stem
+  const heartLeaf = (cx, cy) => inCircle(x, y, cx - 1.2, cy - 0.6, 1.6) || inCircle(x, y, cx + 1.2, cy - 0.6, 1.6) ||
+    inPolygon(x, y, [[cx - 2.7, cy - 0.2], [cx + 2.7, cy - 0.2], [cx, cy + 2.6]]);
+  if (heartLeaf(8, 3.4)) return inCircle(x, y, 6.4, 2.4, 0.7) ? "w" : "g";
+  if (heartLeaf(3.6, 8.2) || heartLeaf(12.4, 8.2)) return x > 10 ? "G" : "g";
+  if (line(x, y, 8, 7.5, 10.5, 14.5, 0.6)) return "G";
+  return null;
+});
+
+/**
+ * Pieces the player can put on the board. Free ones are owned from the start, `unlock` ones
+ * open after that many cleared levels (both modes), and the rest are bought with coins.
+ */
 export const PIECES = [
   { id: "bunny", name: "Ay Tavşanı", price: 0, sprite: BUNNY },
   { id: "star", name: "Yıldız", price: 0, sprite: STAR },
+  { id: "moon", name: "Hilal", price: 0, unlock: 3, sprite: MOON },
+  { id: "cat", name: "Lila Kedi", price: 0, unlock: 8, sprite: CAT },
+  { id: "sun", name: "Güneş", price: 0, unlock: 15, sprite: SUN },
+  { id: "planet", name: "Gezegen", price: 0, unlock: 25, sprite: PLANET },
+  { id: "bow", name: "Kurdele", price: 0, unlock: 35, sprite: STICKER_SPRITES.bow },
+  { id: "crown", name: "Taç", price: 0, unlock: 50, sprite: CROWN },
+  { id: "moonbunny", name: "Ay Prensesi", price: 0, unlock: 80, sprite: STICKER_SPRITES.moonbunny },
   { id: "heart", name: "Kalp", price: 25, sprite: HEART },
+  { id: "clover", name: "Yonca", price: 35, sprite: CLOVER },
   { id: "strawberry", name: "Çilek", price: 40, sprite: STICKER_SPRITES.strawberry },
+  { id: "cherry", name: "Kiraz", price: 50, sprite: CHERRY },
   { id: "cupcake", name: "Kek", price: 60, sprite: STICKER_SPRITES.cupcake },
+  { id: "tulip", name: "Lale", price: 70, sprite: TULIP },
   { id: "mushroom", name: "Mantar", price: 80, sprite: STICKER_SPRITES.mushroom },
   { id: "cloudpal", name: "Bulut Dostu", price: 100, sprite: STICKER_SPRITES.cloudpal },
+  { id: "ghost", name: "Hayaletçik", price: 120, sprite: GHOST },
+  { id: "teacup", name: "Çay Fincanı", price: 130, sprite: STICKER_SPRITES.teacup },
   { id: "crystal", name: "Kristal Küre", price: 150, sprite: STICKER_SPRITES.crystal },
+  { id: "gem", name: "Elmas", price: 180, sprite: GEM },
   { id: "rainbow", name: "Gökkuşağı", price: 200, sprite: STICKER_SPRITES.rainbow },
 ];

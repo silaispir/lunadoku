@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { countSolutions, groups, isValidPlacement, logicScore, makePuzzle, peers } from "../src/sudoku.js";
 import {
   LEVEL_COUNT, WORLDS, isUnlocked, levelPuzzle, newSave, recordWin, spendHint, starsFor,
-  stickersUnlocked, HINT_COST,
+  stickersUnlocked, HINT_PACKS, START_HINTS, buyHints, scoreOf, MAX_SCORE, choosePiece, ownsPiece,
 } from "../src/levels.js";
+import { PIECES } from "../src/sprites.js";
 
 function isSolved(grid, size) {
   return groups(size).every((g) => new Set(g.cells.map((i) => grid[i])).size === size && g.cells.every((i) => grid[i]));
@@ -70,12 +71,50 @@ test("stars, unlocking and coins", () => {
   assert.equal(stickersUnlocked(30).length, 10);
 });
 
-test("hints cost coins", () => {
+test("hints come from a stock and are bought with coins when it runs out", () => {
   const s = newSave();
+  assert.equal(s.hints, START_HINTS);
+  for (let k = 0; k < START_HINTS; k++) assert.equal(spendHint(s), true);
   assert.equal(spendHint(s), false);
-  s.coins = HINT_COST;
+  const one = HINT_PACKS.find((p) => p.hints === 1);
+  assert.ok(one.price <= 10, "a single hint is cheap");
+  assert.equal(buyHints(s, one), false); // no coins yet
+  s.coins = 25;
+  assert.equal(buyHints(s, one), true);
+  assert.deepEqual([s.coins, s.hints], [25 - one.price, 1]);
   assert.equal(spendHint(s), true);
-  assert.equal(s.coins, 0);
+});
+
+test("60 sudoku levels", () => {
+  assert.equal(LEVEL_COUNT, 60);
+});
+
+test("score: stars weighted by board size, capped by MAX_SCORE", () => {
+  const s = newSave();
+  assert.equal(scoreOf(s), 0);
+  s.stars[1] = 3; // a 4x4 level
+  s.rstars[1] = 2; // a 5x5 level
+  assert.equal(scoreOf(s), 3 * 4 * 10 + 2 * 5 * 10);
+  for (let l = 1; l <= LEVEL_COUNT; l++) s.stars[l] = 3, s.rstars[l] = 3;
+  assert.equal(scoreOf(s), MAX_SCORE);
+});
+
+test("some pieces unlock by clearing levels, not with coins", () => {
+  const lvl = PIECES.filter((p) => p.unlock);
+  assert.ok(lvl.length >= 5 && PIECES.length >= 20);
+  const moon = PIECES.find((p) => p.id === "moon");
+  const s = newSave();
+  s.coins = 999;
+  assert.equal(ownsPiece(s, moon), false);
+  assert.equal(choosePiece(s, moon), "locked");
+  assert.equal(s.coins, 999);
+  for (let l = 1; l <= moon.unlock; l++) s.stars[l] = 1;
+  assert.equal(ownsPiece(s, moon), true);
+  assert.equal(choosePiece(s, moon), "selected");
+  assert.equal(s.coins, 999);
+  const ids = PIECES.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, "piece ids are unique");
+  for (const p of PIECES) assert.equal(p.sprite.px.length, p.sprite.w * p.sprite.h);
 });
 
 test("pieces: free ones select, paid ones cost coins once", async () => {

@@ -1,4 +1,4 @@
-// Generates src/regions-data.js: 30 Ay Bölgeleri levels that grow from 5x5 to 9x9 and get
+// Generates src/regions-data.js: 60 Ay Bölgeleri levels that grow from 5x5 to 9x9 and get
 // harder within each size. Run with: node tools/gen-regions.mjs
 // For each size it makes many unique-solution candidates, sorts them by search effort and
 // picks evenly spaced ones from easy to hard, so difficulty rises level by level.
@@ -9,20 +9,23 @@ writeFileSync(new URL("../src/regions-data.js", import.meta.url), "export const 
 const { makeRegionPuzzle, searchEffort } = await import("../src/regions.js");
 
 const PLAN = [
-  { n: 5, levels: 3, candidates: 24 },
-  { n: 6, levels: 5, candidates: 30 },
-  { n: 7, levels: 7, candidates: 35 },
-  { n: 8, levels: 7, candidates: 35 },
-  { n: 9, levels: 8, candidates: 32 },
+  { n: 5, levels: 6, candidates: 30 },
+  { n: 6, levels: 10, candidates: 40 },
+  { n: 7, levels: 12, candidates: 45 },
+  { n: 8, levels: 14, candidates: 50 },
+  { n: 9, levels: 18, candidates: 60 },
 ];
 
 const out = [];
 for (const { n, levels, candidates } of PLAN) {
   const t = Date.now();
-  const pool = [];
+  const pool = [], seen = new Set();
   for (let k = 0; pool.length < candidates; k++) {
     try {
       const p = makeRegionPuzzle(n, n * 100003 + k * 7919);
+      const key = p.regions.join("");
+      if (seen.has(key)) continue; // no duplicate boards
+      seen.add(key);
       pool.push({ ...p, difficulty: searchEffort(n, p.regions) });
     } catch {
       /* this seed found no unique board; try the next one */

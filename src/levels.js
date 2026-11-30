@@ -2,10 +2,16 @@
 // Sudoku levels are generated ahead of time by tools/gen-sudoku.mjs into sudoku-data.js:
 // boards grow 4x4 -> 6x6 -> 8x8 -> 9x9 and, within each size, get harder (logicScore).
 import { SUDOKU_LEVELS } from "./sudoku-data.js";
+import { R_LEVELS } from "./regions-data.js";
 
 export const LEVEL_COUNT = SUDOKU_LEVELS.length;
 export const MAX_LIVES = 3;
-export const HINT_COST = 15;
+export const START_HINTS = 3;
+/** Hints come from a stock; when it runs out more are bought with coins. */
+export const HINT_PACKS = [
+  { id: "one", hints: 1, price: 10 },
+  { id: "five", hints: 5, price: 40 },
+];
 
 export const WORLDS = [
   { name: "Pembe Bulutlar", size: 4 },
@@ -64,7 +70,10 @@ export function stickersUnlocked(cleared) {
 
 // --- save game
 export function newSave() {
-  return { version: 1, stars: {}, rstars: {}, coins: 0, sound: true, numbers: false, pieces: ["bunny", "star"], piece: "bunny" };
+  return {
+    version: 1, stars: {}, rstars: {}, coins: 0, hints: START_HINTS, sound: true, numbers: false,
+    pieces: ["bunny", "star"], piece: "bunny", name: "", playerId: "",
+  };
 }
 
 /** Levels cleared across both modes (stickers count both). */
@@ -90,19 +99,46 @@ export function recordWin(save, level, { mistakes, sparkles }, key = "stars") {
   return { stars, coins, firstClear, newSticker: after.length > before.length ? after[after.length - 1] : null };
 }
 
+/** Uses one hint from the stock. */
 export function spendHint(save) {
-  if (save.coins < HINT_COST) return false;
-  save.coins -= HINT_COST;
+  if (!(save.hints > 0)) return false;
+  save.hints--;
   return true;
 }
 
-// --- pieces for Ay Bölgeleri: free ones are owned from the start, the rest are bought with coins
+/** Buys a hint pack with coins. */
+export function buyHints(save, pack) {
+  if (save.coins < pack.price) return false;
+  save.coins -= pack.price;
+  save.hints = (save.hints || 0) + pack.hints;
+  return true;
+}
+
+// --- leaderboard score: every star is worth 10 points per row of its board, so bigger boards count more
+const SIZES = { stars: SUDOKU_LEVELS.map((l) => l.size), rstars: R_LEVELS.map((l) => l.n) };
+export const MAX_SCORE = 3 * 10 * [...SIZES.stars, ...SIZES.rstars].reduce((a, b) => a + b, 0);
+
+export function scoreOf(save) {
+  let score = 0;
+  for (const key of ["stars", "rstars"])
+    for (const [level, stars] of Object.entries(save[key] || {})) score += (SIZES[key][level - 1] || 0) * 10 * Math.min(3, stars);
+  return score;
+}
+
+// --- pieces for Ay Bölgeleri: free ones are owned from the start, `unlock` ones open after
+// that many cleared levels, and the rest are bought with coins
+export function pieceUnlocked(save, piece) {
+  return !piece.unlock || clearedCount(save) >= piece.unlock;
+}
+
 export function ownsPiece(save, piece) {
+  if (piece.unlock) return pieceUnlocked(save, piece);
   return piece.price === 0 || (save.pieces || []).includes(piece.id);
 }
 
-/** Buy (if needed) and select a piece. Returns "selected" | "bought" | "poor". */
+/** Buy (if needed) and select a piece. Returns "selected" | "bought" | "poor" | "locked". */
 export function choosePiece(save, piece) {
+  if (!pieceUnlocked(save, piece)) return "locked";
   if (!ownsPiece(save, piece)) {
     if (save.coins < piece.price) return "poor";
     save.coins -= piece.price;
