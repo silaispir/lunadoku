@@ -1,4 +1,4 @@
-// Generates src/regions-data.js: 60 Ay Bölgeleri levels that grow from 5x5 to 9x9 and get
+// Generates src/regions-data.js: 100 Ay Bölgeleri levels that grow from 5x5 to 11x11 and get
 // harder within each size. Run with: node tools/gen-regions.mjs
 // For each size it makes many unique-solution candidates, sorts them by search effort and
 // picks evenly spaced ones from easy to hard, so difficulty rises level by level.
@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 
 // regions.js imports the data file, so give it an empty one while generating.
 writeFileSync(new URL("../src/regions-data.js", import.meta.url), "export const R_LEVELS = [];\n");
-const { makeRegionPuzzle, searchEffort } = await import("../src/regions.js");
+const { makeRegionPuzzle, makeBigRegionPuzzle, searchEffort } = await import("../src/regions.js");
 
 const PLAN = [
   { n: 5, levels: 6, candidates: 30 },
@@ -14,16 +14,19 @@ const PLAN = [
   { n: 7, levels: 12, candidates: 45 },
   { n: 8, levels: 14, candidates: 50 },
   { n: 9, levels: 18, candidates: 60 },
+  // big boards use the repairing generator; the plan above is unchanged so levels 1-60 stay the same
+  { n: 10, levels: 20, candidates: 50, big: true },
+  { n: 11, levels: 20, candidates: 44, big: true },
 ];
 
 const out = [];
-for (const { n, levels, candidates } of PLAN) {
+for (const { n, levels, candidates, big } of PLAN) {
   const t = Date.now();
   const pool = [], seen = new Set();
   for (let k = 0; pool.length < candidates; k++) {
     try {
-      const p = makeRegionPuzzle(n, n * 100003 + k * 7919);
-      const key = p.regions.join("");
+      const p = (big ? makeBigRegionPuzzle : makeRegionPuzzle)(n, n * 100003 + k * 7919);
+      const key = p.regions.join(",");
       if (seen.has(key)) continue; // no duplicate boards
       seen.add(key);
       pool.push({ ...p, difficulty: searchEffort(n, p.regions) });
@@ -36,7 +39,7 @@ for (const { n, levels, candidates } of PLAN) {
   for (let i = 0; i < levels; i++) {
     const idx = Math.round((i / (levels - 1)) * (pool.length - 2));
     const p = pool[idx];
-    out.push({ n, regions: p.regions.join(""), solution: p.solution, difficulty: p.difficulty });
+    out.push({ n, regions: p.regions.map((g) => g.toString(36)).join(""), solution: p.solution, difficulty: p.difficulty });
   }
   console.log(`${n}x${n}: ${levels} levels from ${pool.length} candidates in ${Date.now() - t} ms,`,
     "effort", out.slice(-levels).map((l) => l.difficulty).join(" → "));

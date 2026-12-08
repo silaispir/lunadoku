@@ -1,7 +1,7 @@
-// Sudoku generation and solving for 4x4, 6x6 and 9x9 boards. Pure, no DOM.
+// Sudoku generation and solving for 4x4, 6x6, 8x8, 9x9, 10x10 and 12x12 boards. Pure, no DOM.
 // A grid is a flat array of length size*size; 0 = empty, 1..size = symbol.
 
-export const BOXES = { 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3] }; // [box rows, box cols]
+export const BOXES = { 4: [2, 2], 6: [2, 3], 8: [2, 4], 9: [3, 3], 10: [2, 5], 12: [3, 4] }; // [box rows, box cols]
 
 export function rng(seed) {
   // mulberry32: small, fast, deterministic

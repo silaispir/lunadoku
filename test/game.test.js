@@ -16,6 +16,8 @@ test("peers: each cell has the right number of peers", () => {
   assert.equal(peers(6)[0].length, 12); // 5 + 5 + 2
   assert.equal(peers(8)[0].length, 17); // 7 row + 7 column + 3 more in the 2x4 box
   assert.equal(peers(9)[0].length, 20);
+  assert.equal(peers(10)[0].length, 9 + 9 + 4); // 2x5 box adds 4 more
+  assert.equal(peers(12)[0].length, 11 + 11 + 6); // 3x4 box adds 6 more
 });
 
 test("every level is a valid puzzle with exactly one solution", () => {
@@ -40,10 +42,10 @@ test("generation is deterministic", () => {
   assert.deepEqual(a.puzzle, b.puzzle);
 });
 
-test("boards grow 4x4 to 9x9 and get harder within each size", () => {
+test("boards grow 4x4 to 12x12 and get harder within each size", () => {
   const sizes = [...Array(LEVEL_COUNT)].map((_, i) => levelPuzzle(i + 1).size);
   for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] >= sizes[i - 1], `size drops at level ${i + 1}`);
-  assert.deepEqual(WORLDS.map((w) => w.size), [4, 6, 8, 9]);
+  assert.deepEqual(WORLDS.map((w) => w.size), [4, 6, 8, 9, 10, 12]);
   for (const w of WORLDS)
     for (let l = w.from + 1; l <= w.to; l++)
       assert.ok(levelPuzzle(l).score >= levelPuzzle(l - 1).score, `${w.name} gets easier at level ${l}`);
@@ -85,23 +87,41 @@ test("hints come from a stock and are bought with coins when it runs out", () =>
   assert.equal(spendHint(s), true);
 });
 
-test("60 sudoku levels", () => {
-  assert.equal(LEVEL_COUNT, 60);
+test("90 sudoku levels", () => {
+  assert.equal(LEVEL_COUNT, 90);
 });
 
-test("score: stars weighted by board size, capped by MAX_SCORE", () => {
+test("there is a symbol and a name for every value on the biggest board", async () => {
+  const { SYMBOLS, SYMBOL_NAMES } = await import("../src/sprites.js");
+  const biggest = Math.max(...WORLDS.map((w) => w.size));
+  assert.ok(SYMBOLS.length >= biggest && SYMBOL_NAMES.length >= biggest);
+});
+
+test("gift pieces keep coming all the way to the last level", async () => {
+  const { R_LEVEL_COUNT } = await import("../src/regions.js");
+  const gifts = PIECES.filter((p) => p.unlock).map((p) => p.unlock);
+  assert.ok(gifts.length >= 18, "many gift pieces");
+  for (let i = 1; i < gifts.length; i++) assert.ok(gifts[i] > gifts[i - 1], "gifts listed in unlock order");
+  assert.ok(Math.max(...gifts) <= LEVEL_COUNT + R_LEVEL_COUNT, "every gift can be earned");
+  const prices = PIECES.filter((p) => p.price).map((p) => p.price);
+  for (let i = 1; i < prices.length; i++) assert.ok(prices[i] >= prices[i - 1], "shop sorted by price");
+});
+
+test("score: stars weighted by board size, capped by MAX_SCORE", async () => {
   const s = newSave();
   assert.equal(scoreOf(s), 0);
   s.stars[1] = 3; // a 4x4 level
   s.rstars[1] = 2; // a 5x5 level
   assert.equal(scoreOf(s), 3 * 4 * 10 + 2 * 5 * 10);
-  for (let l = 1; l <= LEVEL_COUNT; l++) s.stars[l] = 3, s.rstars[l] = 3;
+  const { R_LEVEL_COUNT } = await import("../src/regions.js");
+  for (let l = 1; l <= LEVEL_COUNT; l++) s.stars[l] = 3;
+  for (let l = 1; l <= R_LEVEL_COUNT; l++) s.rstars[l] = 3;
   assert.equal(scoreOf(s), MAX_SCORE);
 });
 
 test("some pieces unlock by clearing levels, not with coins", () => {
   const lvl = PIECES.filter((p) => p.unlock);
-  assert.ok(lvl.length >= 5 && PIECES.length >= 20);
+  assert.ok(lvl.length >= 5 && PIECES.length >= 35);
   const moon = PIECES.find((p) => p.id === "moon");
   const s = newSave();
   s.coins = 999;

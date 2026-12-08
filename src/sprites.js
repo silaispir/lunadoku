@@ -71,7 +71,7 @@ export function make(w, h, fn, { outline = true, shine = true } = {}) {
   return { w, h, px };
 }
 
-// --- the nine board symbols (12x12)
+// --- the twelve board symbols (12x12); 10x10 and 12x12 sudoku use the last three
 const S = 12;
 export const SYMBOLS = [
   // 1 moon
@@ -118,11 +118,29 @@ export const SYMBOLS = [
     if (inPolygon(x, y, [[6, 6], [1.2, 2.6], [1.2, 9.4]]) || inPolygon(x, y, [[6, 6], [10.8, 2.6], [10.8, 9.4]])) return "p";
     return null;
   }),
+  // 10 strawberry
+  make(S, S, (x, y) => {
+    if (y < 4 && (inEllipse(x, y, 4.4, 3, 2.2, 1) || inEllipse(x, y, 7.6, 3, 2.2, 1) || inCircle(x, y, 6, 2.6, 1.2))) return "G";
+    if (inPolygon(x, y, [[1.4, 4.4], [10.6, 4.4], [9.4, 8], [6, 11.2], [2.6, 8]]) || inCircle(x, y, 3.6, 5.6, 2.2) || inCircle(x, y, 8.4, 5.6, 2.2))
+      return [[4.4, 6.4], [7.6, 6.4], [6, 8.6], [6, 5.2]].some(([a, b]) => inCircle(x, y, a, b, 0.5)) ? "y" : "r";
+    return null;
+  }),
+  // 11 clover
+  make(S, S, (x, y) => {
+    if (inCircle(x, y, 6, 3.4, 2.3) || inCircle(x, y, 3.3, 6.4, 2.3) || inCircle(x, y, 8.7, 6.4, 2.3)) return x > 7.5 && y > 5 ? "G" : "g";
+    if (y > 6 && y < 11 && Math.abs(x - 6 - (y - 6) * 0.35) < 0.6) return "G";
+    return null;
+  }),
+  // 12 cookie
+  make(S, S, (x, y) => {
+    if (!inCircle(x, y, 6, 6, 4.9) || (inCircle(x, y, 10.2, 2.4, 2.2))) return null;
+    return [[4, 4.4], [7, 5], [4.6, 8], [8, 8.2], [6, 6.6]].some(([a, b]) => inCircle(x, y, a, b, 0.75)) ? "K" : "k";
+  }),
 ];
 export const COIN = make(10, 10, (x, y) =>
   inCircle(x, y, 5, 5, 4) ? (inPolygon(x, y, starPts(5, 5.3, 2.4, 1)) ? "Y" : "y") : null);
 
-export const SYMBOL_NAMES =["Ay", "Yıldız", "Kalp", "Bulut", "Çiçek", "Gezegen", "Elmas", "Mantar", "Kurdele"];
+export const SYMBOL_NAMES = ["Ay", "Yıldız", "Kalp", "Bulut", "Çiçek", "Gezegen", "Elmas", "Mantar", "Kurdele", "Çilek", "Yonca", "Kurabiye"];
 
 // --- collectible stickers (16x16), keyed like levels.STICKERS
 const T = 16;
@@ -361,6 +379,144 @@ const CLOVER = make(M, M, (x, y) => {
   return null;
 });
 
+// --- more pieces: gifts that unlock with progress, and a few for the shop
+const BUTTERFLY = make(M, M, (x, y) => {
+  if (inEllipse(x, y, 8, 9, 0.9, 4.6)) return "L";
+  if (line(x, y, 8, 4.6, 5.6, 1.4, 0.45) || line(x, y, 8, 4.6, 10.4, 1.4, 0.45)) return "L";
+  for (const s of [-1, 1]) {
+    if (inEllipse(x, y, 8 + s * 3.8, 6.4, 3.2, 3.4)) return inCircle(x, y, 8 + s * 4.2, 6, 1.2) ? "y" : "p";
+    if (inEllipse(x, y, 8 + s * 3.2, 11.6, 2.4, 2.4)) return inCircle(x, y, 8 + s * 3.4, 11.8, 0.8) ? "w" : "l";
+  }
+  return null;
+});
+const GIFT = make(M, M, (x, y) => {
+  if (inEllipse(x, y, 5.4, 3.4, 2.4, 1.7) && !inEllipse(x, y, 5.6, 3.5, 1, 0.6)) return "Y";
+  if (inEllipse(x, y, 10.6, 3.4, 2.4, 1.7) && !inEllipse(x, y, 10.4, 3.5, 1, 0.6)) return "Y";
+  if (inCircle(x, y, 8, 4.4, 1.2)) return "y";
+  if (x > 1.5 && x < 14.5 && y > 5.6 && y < 8.4) return x > 6.8 && x < 9.2 ? "y" : "P";
+  if (x > 2.5 && x < 13.5 && y >= 8.4 && y < 14.6) return x > 6.8 && x < 9.2 ? "y" : "p";
+  return null;
+});
+const LOLLIPOP = make(M, M, (x, y) => {
+  const d = Math.hypot(x - 8, y - 6.4);
+  if (d < 5.6) return Math.sin(Math.atan2(y - 6.4, x - 8) * 2 + d * 1.25) > 0 ? "p" : "w";
+  if (x > 7.2 && x < 8.8 && y > 11.5 && y < 15.2) return "c";
+  return null;
+});
+const SHOOTING_STAR = make(M, M, (x, y) => {
+  if (inPolygon(x, y, starPts(10.2, 6, 5, 2.2))) return "y";
+  if (line(x, y, 6.6, 9.6, 1.6, 14.4, 0.7)) return "p";
+  if (line(x, y, 5.4, 8.2, 1.4, 11.2, 0.6)) return "l";
+  if (line(x, y, 8.2, 11.4, 5.2, 14.6, 0.6)) return "b";
+  return null;
+});
+const ICECREAM = make(M, M, (x, y) => {
+  if (inCircle(x, y, 8, 1.9, 1.2)) return "r";
+  if (inCircle(x, y, 8, 6.4, 4.4) && y < 9.4) {
+    if ([[6, 5], [9.6, 4.6], [10.4, 7.4], [5.6, 7.8], [8, 8]].some(([a, b], k) => inCircle(x, y, a, b, 0.55))) return y < 6 ? "b" : "y";
+    return "p";
+  }
+  if (inPolygon(x, y, [[3.8, 9], [12.2, 9], [8, 15.6]])) return (Math.floor(x + y) % 3 === 0 || Math.floor(x - y + 20) % 3 === 0) ? "K" : "k";
+  return null;
+});
+const TEDDY = make(M, M, (x, y) => {
+  if (inCircle(x, y, 3.6, 4.2, 2.4) || inCircle(x, y, 12.4, 4.2, 2.4))
+    return inCircle(x, y, 3.6, 4.2, 1.1) || inCircle(x, y, 12.4, 4.2, 1.1) ? "p" : "k";
+  if (!inCircle(x, y, 8, 9.2, 6)) return null;
+  if (inCircle(x, y, 5.6, 8.2, 0.75) || inCircle(x, y, 10.4, 8.2, 0.75)) return "o";
+  if (inEllipse(x, y, 8, 10.6, 1, 0.7)) return "o";
+  if (inEllipse(x, y, 8, 11.4, 2.8, 2)) return "c";
+  if (inEllipse(x, y, 4.2, 11, 1, 0.6) || inEllipse(x, y, 11.8, 11, 1, 0.6)) return "p";
+  return "k";
+});
+const SNOWFLAKE = make(M, M, (x, y) => {
+  if (inCircle(x, y, 8, 8, 1.5)) return "w";
+  for (let k = 0; k < 6; k++) {
+    const a = (k * Math.PI) / 3 + Math.PI / 2, ex = 8 + 6.4 * Math.cos(a), ey = 8 + 6.4 * Math.sin(a);
+    if (line(x, y, 8, 8, ex, ey, 0.6)) return "b";
+    const bx = 8 + 4 * Math.cos(a), by = 8 + 4 * Math.sin(a);
+    for (const s of [-1, 1])
+      if (line(x, y, bx, by, bx + 2.2 * Math.cos(a + s * 0.9), by + 2.2 * Math.sin(a + s * 0.9), 0.5)) return "B";
+  }
+  return null;
+}, { shine: false });
+const SHELL = make(M, M, (x, y) => {
+  // scallop shell: a fan of ribs with a wavy top edge and a little hinge
+  const cx = 8, cy = 13, d = Math.hypot(x - cx, y - cy), a = Math.atan2(cy - y, x - cx);
+  if (y < cy + 0.4 && a > 0.12 && a < Math.PI - 0.12) {
+    const band = (a / Math.PI) * 8, f = band - Math.floor(band);
+    if (d < 6.8 + 0.8 * Math.sin(f * Math.PI)) return f < 0.2 || f > 0.8 ? "P" : d < 3 ? "c" : "p";
+  }
+  if (inPolygon(x, y, [[6.2, 12.6], [9.8, 12.6], [9.2, 14.8], [6.8, 14.8]])) return "P";
+  return null;
+});
+const WAND = make(M, M, (x, y) => {
+  if (inPolygon(x, y, starPts(10.2, 5.8, 4.8, 2))) return "y";
+  if (line(x, y, 2.4, 14, 8, 8.4, 0.75)) return x < 5 ? "p" : "l";
+  if (inCircle(x, y, 3.2, 3.6, 0.8) || inCircle(x, y, 14, 12.4, 0.8)) return "b";
+  if (inCircle(x, y, 5.6, 1.6, 0.6)) return "p";
+  return null;
+});
+const OWL = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[2.2, 1.4], [6, 4.4], [2.6, 5.6]]) || inPolygon(x, y, [[13.8, 1.4], [10, 4.4], [13.4, 5.6]])) return "L";
+  if (y > 14 && (inEllipse(x, y, 6, 14.8, 1.2, 0.8) || inEllipse(x, y, 10, 14.8, 1.2, 0.8))) return "Y";
+  if (!inEllipse(x, y, 8, 9, 6.2, 6)) return null;
+  for (const ex of [5.3, 10.7]) {
+    if (Math.abs(x - ex - 0.4) < 1 && Math.abs(y - 7.6) < 1) return "o";
+    if (inCircle(x, y, ex, 7.4, 2.5)) return "w";
+  }
+  if (inPolygon(x, y, [[7, 8.6], [9, 8.6], [8, 10.6]])) return "Y";
+  if (inEllipse(x, y, 8, 12.4, 3.4, 2.6)) return Math.floor(y) % 2 === 0 && Math.floor(x) % 2 === 0 ? "l" : "c";
+  return "L";
+}, { shine: false });
+const SUNFLOWER = make(M, M, (x, y) => {
+  const d = Math.hypot(x - 8, y - 8), a = Math.atan2(y - 8, x - 8);
+  if (d < 3) return (Math.floor(x) + Math.floor(y)) % 2 ? "K" : "k";
+  if (d < 4.4 + 2.8 * Math.abs(Math.cos(a * 5))) return d > 5.4 ? "Y" : "y";
+  return null;
+}, { shine: false });
+const GEM_HEART = make(M, M, (x, y) => {
+  const on = inCircle(x, y, 5, 5.4, 3.4) || inCircle(x, y, 11, 5.4, 3.4) || inPolygon(x, y, [[1.7, 6.4], [14.3, 6.4], [8, 14.8]]);
+  if (!on) return null;
+  if (inCircle(x, y, 4.4, 4.4, 1)) return "w";
+  if (Math.abs(x - 8) < 0.5 && y > 4) return "l";
+  if (y < 6.4) return x < 8 ? "b" : "l";
+  return x < 8 ? "B" : "L";
+});
+const TIARA = make(M, M, (x, y) => {
+  if (inCircle(x, y, 8, 2.6, 1.3)) return "p";
+  if (inCircle(x, y, 2, 6.4, 1) || inCircle(x, y, 14, 6.4, 1)) return "y";
+  const band = inPolygon(x, y, [[1.8, 13.6], [2, 8], [5, 10], [8, 4.4], [11, 10], [14, 8], [14.2, 13.6], [8, 12.4]]);
+  if (!band) return null;
+  if (inEllipse(x, y, 8, 8.8, 1.4, 1.8)) return "p";
+  if (inCircle(x, y, 4.6, 11.6, 0.8) || inCircle(x, y, 11.4, 11.6, 0.8)) return "b";
+  return y > 12 ? "L" : "l";
+});
+const BALLOON = make(M, M, (x, y) => {
+  if (inEllipse(x, y, 8, 6.2, 5, 5.6)) return inEllipse(x, y, 5.8, 4, 0.9, 1.5) ? "w" : x > 10.5 ? "B" : "b";
+  if (inPolygon(x, y, [[6.8, 11.4], [9.2, 11.4], [8, 13]])) return "B";
+  if (y > 12.8 && y < 15.6 && Math.abs(x - (8 + Math.sin(y * 2) * 0.9)) < 0.5) return "o";
+  return null;
+});
+const FROG = make(M, M, (x, y) => {
+  for (const ex of [4.4, 11.6]) {
+    if (inCircle(x, y, ex, 5, 0.8)) return "o";
+    if (inCircle(x, y, ex, 5, 1.6)) return "w";
+    if (inCircle(x, y, ex, 5, 2.7)) return "g";
+  }
+  if (!inEllipse(x, y, 8, 10.2, 6.8, 4.6)) return null;
+  if (Math.abs(y - (10.8 + ((x - 8) / 3.6) ** 2)) < 0.5 && Math.abs(x - 8) < 3.4) return "G";
+  if (inEllipse(x, y, 3.6, 10.4, 1.1, 0.6) || inEllipse(x, y, 12.4, 10.4, 1.1, 0.6)) return "p";
+  return y > 12.6 ? "G" : "g";
+});
+const DUCK = make(M, M, (x, y) => {
+  if (inEllipse(x, y, 2.4, 6.6, 1.8, 0.9)) return "Y";
+  if (inCircle(x, y, 6.2, 5.4, 3.4)) return inCircle(x, y, 5.6, 4.8, 0.7) ? "o" : inEllipse(x, y, 7.6, 6.8, 0.9, 0.5) ? "p" : "y";
+  if (inEllipse(x, y, 9.2, 11.2, 5.6, 3.6) || inPolygon(x, y, [[12, 8.6], [15.2, 7.6], [14, 11]]))
+    return inEllipse(x, y, 10.2, 10.8, 2.6, 1.5) ? "Y" : "y";
+  return null;
+});
+
 /**
  * Pieces the player can put on the board. Free ones are owned from the start, `unlock` ones
  * open after that many cleared levels (both modes), and the rest are bought with coins.
@@ -368,21 +524,39 @@ const CLOVER = make(M, M, (x, y) => {
 export const PIECES = [
   { id: "bunny", name: "Ay Tavşanı", price: 0, sprite: BUNNY },
   { id: "star", name: "Yıldız", price: 0, sprite: STAR },
+  // gifts: open after clearing this many levels (both modes count)
   { id: "moon", name: "Hilal", price: 0, unlock: 3, sprite: MOON },
+  { id: "butterfly", name: "Kelebek", price: 0, unlock: 5, sprite: BUTTERFLY },
   { id: "cat", name: "Lila Kedi", price: 0, unlock: 8, sprite: CAT },
+  { id: "gift", name: "Hediye Kutusu", price: 0, unlock: 12, sprite: GIFT },
   { id: "sun", name: "Güneş", price: 0, unlock: 15, sprite: SUN },
+  { id: "lollipop", name: "Lolipop", price: 0, unlock: 20, sprite: LOLLIPOP },
   { id: "planet", name: "Gezegen", price: 0, unlock: 25, sprite: PLANET },
+  { id: "shootingstar", name: "Kayan Yıldız", price: 0, unlock: 30, sprite: SHOOTING_STAR },
   { id: "bow", name: "Kurdele", price: 0, unlock: 35, sprite: STICKER_SPRITES.bow },
+  { id: "icecream", name: "Dondurma", price: 0, unlock: 42, sprite: ICECREAM },
   { id: "crown", name: "Taç", price: 0, unlock: 50, sprite: CROWN },
+  { id: "teddy", name: "Ayıcık", price: 0, unlock: 60, sprite: TEDDY },
+  { id: "snowflake", name: "Kar Tanesi", price: 0, unlock: 70, sprite: SNOWFLAKE },
   { id: "moonbunny", name: "Ay Prensesi", price: 0, unlock: 80, sprite: STICKER_SPRITES.moonbunny },
+  { id: "shell", name: "Deniz Kabuğu", price: 0, unlock: 95, sprite: SHELL },
+  { id: "wand", name: "Sihirli Asa", price: 0, unlock: 110, sprite: WAND },
+  { id: "owl", name: "Bilge Baykuş", price: 0, unlock: 130, sprite: OWL },
+  { id: "sunflower", name: "Ayçiçeği", price: 0, unlock: 150, sprite: SUNFLOWER },
+  { id: "gemheart", name: "Elmas Kalp", price: 0, unlock: 170, sprite: GEM_HEART },
+  { id: "tiara", name: "Prenses Tacı", price: 0, unlock: 190, sprite: TIARA },
+  // shop: bought with coins
   { id: "heart", name: "Kalp", price: 25, sprite: HEART },
   { id: "clover", name: "Yonca", price: 35, sprite: CLOVER },
   { id: "strawberry", name: "Çilek", price: 40, sprite: STICKER_SPRITES.strawberry },
+  { id: "balloon", name: "Balon", price: 45, sprite: BALLOON },
   { id: "cherry", name: "Kiraz", price: 50, sprite: CHERRY },
   { id: "cupcake", name: "Kek", price: 60, sprite: STICKER_SPRITES.cupcake },
   { id: "tulip", name: "Lale", price: 70, sprite: TULIP },
   { id: "mushroom", name: "Mantar", price: 80, sprite: STICKER_SPRITES.mushroom },
+  { id: "duck", name: "Yavru Ördek", price: 90, sprite: DUCK },
   { id: "cloudpal", name: "Bulut Dostu", price: 100, sprite: STICKER_SPRITES.cloudpal },
+  { id: "frog", name: "Kurbağacık", price: 110, sprite: FROG },
   { id: "ghost", name: "Hayaletçik", price: 120, sprite: GHOST },
   { id: "teacup", name: "Çay Fincanı", price: 130, sprite: STICKER_SPRITES.teacup },
   { id: "crystal", name: "Kristal Küre", price: 150, sprite: STICKER_SPRITES.crystal },

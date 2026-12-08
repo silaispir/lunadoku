@@ -135,7 +135,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   animation: shimmer 2.2s linear infinite; pointer-events: none;
 }
 .cell.sparkle::after { content: "✦"; position: absolute; top: 1px; right: 3px; font-size: 11px; color: var(--gold); text-shadow: 1px 1px 0 var(--ink); }
-.cell .notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(3, 1fr); }
+.cell .notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(var(--nc, 3), 1fr); }
 .cell .notes img { width: 100%; height: 100%; opacity: .75; }
 .cell .notes span { font-size: calc(90px / var(--n)); display: flex; align-items: center; justify-content: center; color: var(--ink-soft); }
 .cell.pop img.sym, .cell.pop .num { animation: pop .32s cubic-bezier(.3, 1.6, .5, 1); }

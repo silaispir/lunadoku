@@ -1,6 +1,6 @@
 // Level table, scoring and save-game rules. Pure, no DOM.
 // Sudoku levels are generated ahead of time by tools/gen-sudoku.mjs into sudoku-data.js:
-// boards grow 4x4 -> 6x6 -> 8x8 -> 9x9 and, within each size, get harder (logicScore).
+// boards grow 4x4 -> 6x6 -> 8x8 -> 9x9 -> 10x10 -> 12x12 and, within each size, get harder (logicScore).
 import { SUDOKU_LEVELS } from "./sudoku-data.js";
 import { R_LEVELS } from "./regions-data.js";
 
@@ -18,6 +18,8 @@ export const WORLDS = [
   { name: "Ay Bahçesi", size: 6 },
   { name: "Bulut Kulesi", size: 8 },
   { name: "Yıldız Sarayı", size: 9 },
+  { name: "Kuyruklu Yıldız Yolu", size: 10 },
+  { name: "Gökada Tahtı", size: 12 },
 ].map((w) => {
   const levels = SUDOKU_LEVELS.map((l, i) => (l.size === w.size ? i + 1 : 0)).filter(Boolean);
   return { ...w, from: Math.min(...levels), to: Math.max(...levels) };
@@ -40,7 +42,9 @@ const cache = new Map();
 export function levelPuzzle(level) {
   if (!cache.has(level)) {
     const d = SUDOKU_LEVELS[level - 1];
-    const p = { size: d.size, puzzle: [...d.puzzle].map(Number), solution: [...d.solution].map(Number), score: d.score };
+    // one base-36 character per cell, so 10..12 are stored as "a".."c"
+    const dec = (s) => [...s].map((ch) => parseInt(ch, 36));
+    const p = { size: d.size, puzzle: dec(d.puzzle), solution: dec(d.solution), score: d.score };
     cache.set(level, { level, ...p, sparkles: sparkleCells(p.puzzle, level) });
   }
   return cache.get(level);

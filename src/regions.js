@@ -2,8 +2,8 @@
 // not even diagonally. Pure logic, no DOM. A board is { n, regions: number[n*n], solution: number[n] }
 // where solution[r] is the column of the piece in row r.
 //
-// The 30 levels are generated ahead of time by tools/gen-regions.mjs into regions-data.js:
-// boards grow from 5x5 to 9x9 and, within each size, get harder (see searchEffort).
+// The 100 levels are generated ahead of time by tools/gen-regions.mjs into regions-data.js:
+// boards grow from 5x5 to 11x11 and, within each size, get harder (see searchEffort).
 import { rng, shuffle } from "./sudoku.js";
 import { R_LEVELS } from "./regions-data.js";
 
@@ -14,6 +14,8 @@ export const R_WORLDS = [
   { name: "Şişkin Ay Ormanı", size: 7 },
   { name: "Dolunay Tepesi", size: 8 },
   { name: "Yıldız Kalesi", size: 9 },
+  { name: "Nebula Bahçesi", size: 10 },
+  { name: "Gökada Sarayı", size: 11 },
 ].map((w) => {
   const levels = R_LEVELS.map((l, i) => (l.n === w.size ? i + 1 : 0)).filter(Boolean);
   return { ...w, from: Math.min(...levels), to: Math.max(...levels) };
@@ -25,7 +27,7 @@ export function rWorldOf(level) {
 
 export function regionLevel(level) {
   const d = R_LEVELS[level - 1];
-  return { level, n: d.n, regions: [...d.regions].map(Number), solution: d.solution, difficulty: d.difficulty };
+  return { level, n: d.n, regions: [...d.regions].map((ch) => parseInt(ch, 36)), solution: d.solution, difficulty: d.difficulty };
 }
 
 /** Random row->column placement where pieces in neighbouring rows are not adjacent. */
@@ -113,6 +115,74 @@ export function makeRegionPuzzle(n, seed, attempts = 20000) {
     const solution = placement(n, rand);
     const regions = growRegions(n, solution, rand);
     if (countRegionSolutions(n, regions, 2) === 1) return { n, regions, solution };
+  }
+  throw new Error(`no unique ${n}x${n} board for seed ${seed}`);
+}
+
+/** First solution that differs from `sol`, or null when `sol` is the only one. */
+function otherSolution(n, regions, sol) {
+  const cols = [], usedCol = new Set(), usedReg = new Set();
+  let found = null;
+  const go = (r) => {
+    if (r === n) {
+      if (cols.some((c, i) => c !== sol[i])) found = cols.slice();
+      return;
+    }
+    for (let c = 0; c < n && !found; c++) {
+      const g = regions[r * n + c];
+      if (usedCol.has(c) || usedReg.has(g) || (r > 0 && Math.abs(cols[r - 1] - c) <= 1)) continue;
+      cols.push(c); usedCol.add(c); usedReg.add(g);
+      go(r + 1);
+      cols.pop(); usedCol.delete(c); usedReg.delete(g);
+    }
+  };
+  go(0);
+  return found;
+}
+
+/** Is region g still connected if cell `skip` leaves it? */
+function connectedWithout(n, regions, g, skip) {
+  const cells = [];
+  for (let i = 0; i < n * n; i++) if (regions[i] === g && i !== skip) cells.push(i);
+  if (!cells.length) return false;
+  const seen = new Set([cells[0]]), stack = [cells[0]];
+  while (stack.length) {
+    const i = stack.pop(), c = i % n;
+    for (const j of [i - n, i + n, c > 0 ? i - 1 : -1, c < n - 1 ? i + 1 : -1])
+      if (j >= 0 && j < n * n && j !== skip && regions[j] === g && !seen.has(j)) { seen.add(j); stack.push(j); }
+  }
+  return seen.size === cells.length;
+}
+
+/**
+ * For big boards (10x10 and up) random regions almost never have a single solution, so this
+ * grows regions and then repairs them: while another solution exists, one of its cells moves to a
+ * neighbouring region. The intended solution stays valid because its cells never move.
+ */
+export function makeBigRegionPuzzle(n, seed, attempts = 200, repairs = 400) {
+  const rand = rng(seed);
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const solution = placement(n, rand);
+    const regions = growRegions(n, solution, rand);
+    const fixed = new Set(solution.map((c, r) => r * n + c));
+    for (let k = 0; k < repairs; k++) {
+      const alt = otherSolution(n, regions, solution);
+      if (!alt) return { n, regions, solution };
+      const moves = [];
+      alt.forEach((c, r) => {
+        const i = r * n + c;
+        if (fixed.has(i)) return;
+        const y = r, x = c;
+        for (const [yy, xx] of [[y - 1, x], [y + 1, x], [y, x - 1], [y, x + 1]]) {
+          if (yy < 0 || xx < 0 || yy >= n || xx >= n) continue;
+          const g = regions[yy * n + xx];
+          if (g !== regions[i]) moves.push([i, g]);
+        }
+      });
+      const ok = shuffle(moves, rand).find(([i]) => connectedWithout(n, regions, regions[i], i));
+      if (!ok) break;
+      regions[ok[0]] = ok[1];
+    }
   }
   throw new Error(`no unique ${n}x${n} board for seed ${seed}`);
 }

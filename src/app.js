@@ -240,7 +240,7 @@ function renderCell(i) {
   } else if (G.notes[i].size) {
     const marks = [...Array(G.size)].map((_, k) =>
       G.notes[i].has(k + 1) ? (save.numbers ? `<span>${k + 1}</span>` : `<img src="${IMG.sym[k]}" alt="" />`) : "<span></span>");
-    cell.innerHTML = `<div class="notes">${marks.join("")}</div>`;
+    cell.innerHTML = `<div class="notes" style="--nc:${G.size > 9 ? 4 : 3}">${marks.join("")}</div>`;
     cell.setAttribute("aria-label", "notlar");
   } else {
     cell.innerHTML = "";
@@ -250,7 +250,7 @@ function renderCell(i) {
 
 function buildPad() {
   const pad = $("#pad");
-  pad.style.setProperty("--cols", { 4: 4, 6: 6, 8: 4, 9: 5 }[G.size]);
+  pad.style.setProperty("--cols", { 4: 4, 6: 6, 8: 4, 9: 5, 10: 5, 12: 6 }[G.size]);
   pad.innerHTML = "";
   for (let v = 1; v <= G.size; v++) {
     const b = document.createElement("button");
@@ -430,7 +430,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key in moves) {
     select((i + moves[e.key] + n * n) % (n * n));
     e.preventDefault();
-  } else if (/^[1-9]$/.test(e.key) && +e.key <= n) input(+e.key);
+  } else if (/^[0-9abc]$/i.test(e.key)) {
+    // 1-9 as usual; on 10x10 and 12x12 boards 0 is 10 and a, b, c are 10, 11, 12
+    const v = e.key === "0" ? 10 : parseInt(e.key, 36);
+    if (v <= n) input(v);
+  }
   else if (e.key === "Backspace" || e.key === "Delete") $("#tool-erase").click();
   else if (e.key.toLowerCase() === "n") $("#tool-notes").click();
 });
@@ -541,7 +545,7 @@ function confetti() {
 // =====================================================================
 // Ay Bölgeleri: one moon bunny per row, column and region; no touching.
 // =====================================================================
-const REGION_COLORS = ["#ffa8cf", "#c6abff", "#a3e6c4", "#ffc9a3", "#a6d4ff", "#ffe58a", "#cdeea0", "#b8e0ff", "#dcc2ff"];
+const REGION_COLORS = ["#ffa8cf", "#c6abff", "#a3e6c4", "#ffc9a3", "#a6d4ff", "#ffe58a", "#cdeea0", "#b8e0ff", "#dcc2ff", "#ffb8b0", "#9ee6dc"];
 let R = null;
 
 function nextRLevel() {
