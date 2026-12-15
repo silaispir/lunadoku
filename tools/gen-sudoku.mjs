@@ -1,4 +1,4 @@
-// Generates src/sudoku-data.js: 180 sudoku levels that grow from 4x4 to 12x12 and get harder
+// Generates src/sudoku-data.js: 500 sudoku levels that grow from 4x4 to 12x12 and get harder
 // within each size. Run with: node tools/gen-sudoku.mjs
 // For each size it makes candidates across a range of clue counts, scores each one with
 // logicScore (how a person would solve it), keeps only boards solvable without guessing,
@@ -7,12 +7,12 @@ import { writeFileSync } from "node:fs";
 import { countSolutions, logicScore, makePuzzle } from "../src/sudoku.js";
 
 const PLAN = [
-  { size: 4, levels: 8, givens: [10, 4], per: 20 },
-  { size: 6, levels: 24, givens: [22, 11], per: 14 },
-  { size: 8, levels: 30, givens: [34, 19], per: 12 },
-  { size: 9, levels: 50, givens: [42, 23], per: 14 },
-  { size: 10, levels: 34, givens: [54, 34], per: 12 },
-  { size: 12, levels: 34, givens: [80, 52], per: 7 },
+  { size: 4, levels: 10, givens: [10, 4], per: 30 },
+  { size: 6, levels: 50, givens: [22, 11], per: 24 },
+  { size: 8, levels: 80, givens: [34, 19], per: 22 },
+  { size: 9, levels: 160, givens: [42, 23], per: 28 },
+  { size: 10, levels: 100, givens: [54, 34], per: 22 },
+  { size: 12, levels: 100, givens: [80, 52], per: 12 },
 ]; // per = candidates tried per clue count
 
 const out = [];

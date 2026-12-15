@@ -2,7 +2,7 @@
 // not even diagonally. Pure logic, no DOM. A board is { n, regions: number[n*n], solution: number[n] }
 // where solution[r] is the column of the piece in row r.
 //
-// The 200 levels are generated ahead of time by tools/gen-regions.mjs into regions-data.js:
+// The 500 made-ahead levels are generated ahead of time by tools/gen-regions.mjs into regions-data.js:
 // boards grow from 5x5 to 12x12 and, within each size, get harder (see searchEffort).
 import { rng, shuffle } from "./sudoku.js";
 import { R_LEVELS } from "./regions-data.js";
@@ -23,11 +23,14 @@ export const R_WORLDS = [
 });
 
 export function rWorldOf(level) {
+  if (level > R_LEVEL_COUNT) return { name: "Ay Botu Dünyası", bot: true, size: 0, from: R_LEVEL_COUNT + 1, to: Infinity };
   return R_WORLDS.find((w) => level >= w.from && level <= w.to);
 }
 
-export function regionLevel(level) {
-  const d = R_LEVELS[level - 1];
+/** Level data; bot levels pass the board the bot made (see bot.js). */
+export function regionLevel(level, botData = null) {
+  const d = botData || R_LEVELS[level - 1];
+  if (!d) throw new Error(`level ${level} needs the bot's board`);
   return { level, n: d.n, regions: [...d.regions].map((ch) => parseInt(ch, 36)), solution: d.solution, difficulty: d.difficulty };
 }
 

@@ -10,9 +10,15 @@ Pembe, piksel ve ay temalı bir sudoku bulmaca oyunu. Telefonda tarayıcıdan oy
 - Her satıra, her sütuna ve her renkli bölgeye **bir ay tavşanı** koy. Tavşanlar birbirine değemez, çapraz bile.
 - Dokun: ✕ işaretle · Çift dokun (ya da Tek dokunuş modu): seçtiğin taşı koy. ✕ işaretlerini sadece sen koyarsın.
 - Doğru taş: taş zıplayarak düşer, piksel halka ve yıldızlar uçar, satır/sütun/bölge boyunca bir dalga geçer; art arda doğrular "x2, x3…" seri sayar. Yanlış taş griye döner, titreyip kaybolur.
-- 200 bölüm, 8 dünya; tahta büyür ve bölümler zorlaşır: Hilal Çayırı 5×5 (1–10), Yarım Ay Gölü 6×6 (11–26), Şişkin Ay Ormanı 7×7 (27–48), Dolunay Tepesi 8×8 (49–74), Yıldız Kalesi 9×9 (75–104), Nebula Bahçesi 10×10 (105–136), Gökada Sarayı 11×11 (137–168), Süpernova Tacı 12×12 (169–200). Her bölümün tek bir çözümü vardır; her boyutun içinde bölümler çözücünün arama miktarına göre kolaydan zora dizilir.
-- **Taş Dükkânı:** 66 piksel taş. Ay Tavşanı ve Yıldız ücretsiz; 30 hediye taş bölüm bitirdikçe açılır (3. bölümden 380. bölüme kadar); 26 taş coin ile, "Satın al" onayıyla açılır; 8 **özel taş** (Gökkuşağı Kalp, Altın Tavşan, Kristal Kedi, Tek Boynuzlu At, Deniz Kızı, Bebek Ejderha, Ay Perisi, Pembe Ayıcık) 1–3 ödüllü reklam izleyerek açılır.
+- 500 hazır bölüm, 8 dünya; tahta büyür ve bölümler zorlaşır: Hilal Çayırı 5×5 (1–12), Yarım Ay Gölü 6×6 (13–38), Şişkin Ay Ormanı 7×7 (39–82), Dolunay Tepesi 8×8 (83–152), Yıldız Kalesi 9×9 (153–242), Nebula Bahçesi 10×10 (243–352), Gökada Sarayı 11×11 (353–436), Süpernova Tacı 12×12 (437–500). Sonrası **Ay Botu Dünyası** (aşağıda). Her bölümün tek bir çözümü vardır.
+- **Taş Dükkânı:** 66 piksel taş. Ay Tavşanı ve Yıldız ücretsiz; 30 hediye taş bölüm bitirdikçe açılır (3. bölümden 380. bölüme kadar), sonra Ay Botu her 20 bölümde yeni bir taş üretir; 26 taş coin ile, "Satın al" onayıyla açılır; 8 **özel taş** (Gökkuşağı Kalp, Altın Tavşan, Kristal Kedi, Tek Boynuzlu At, Deniz Kızı, Bebek Ejderha, Ay Perisi, Pembe Ayıcık) 1–3 ödüllü reklam izleyerek açılır.
 - Canlar, yıldızlar, coin, ipucu ve çıkartmalar sudoku ile ortaktır.
+
+### Ay Botu (otomatik bölüm ve taş yapıcı)
+
+- **Hazır bölümler:** her modun ilk 500 bölümünü bot araçları üretir (`node tools/gen-sudoku.mjs`, `node tools/gen-regions.mjs`; Ay Bölgeleri tüm işlemci çekirdeklerinde paralel çalışır). Sayıyı artırmak için bu dosyalardaki `PLAN` tablosunu büyütüp yeniden çalıştırmak yeter.
+- **Hazır bölümler bitince:** oyun içindeki Ay Botu (`src/bot.js`, `src/bot-worker.js`) her yeni bölümü telefonda, arka planda üretir. Bölümler hiç bitmez. Oynarken bir sonraki bölüm hazırlanır, bu yüzden beklemek nadirdir; beklerse "Ay Botu çalışıyor" kartı görünür. Bot bölümleri de tek çözümlüdür ve tahminsiz çözülür; bölüm N herkes için aynıdır (adil skor). Üretilen son 40 bölüm cihazda saklanır.
+- **Bot taşları:** 400. bölümden sonra her 20 bölümde bir yeni hediye taş. Bot, 26 çizimi 8 renk teması (Altın, Nane, Şeker, Lavanta, Buz, Mercan, Limon, Şeftali) ve 5 aksesuarla (taç, kurdele, yıldız, kalp) birleştirir: ör. "Taçlı Nane Kurbağa". 1040 farklı taş; sonra ✦ işaretli yeni turlar gelir.
 
 ### Reklamlar (gelir)
 
@@ -32,7 +38,7 @@ Bütün reklamlar ödüllüdür ve oyuncu "▶ Reklam izle" düğmesine basınca
 
 ### Sudoku
 - **Rakam yerine semboller:** ay, yıldız, kalp, bulut, çiçek, gezegen, elmas, mantar, kurdele; büyük tahtalarda çilek, yonca ve kurabiye de gelir. Ana menüden "Rakamlar" açılırsa klasik sudoku gibi rakamlarla oynanır.
-- **180 bölüm, 6 dünya; tahta büyür ve bölümler zorlaşır:** Pembe Bulutlar 4×4 (1–8), Ay Bahçesi 6×6 (9–32), Bulut Kulesi 8×8 (33–62), Yıldız Sarayı 9×9 (63–112), Kuyruklu Yıldız Yolu 10×10 (113–146, 2×5 kutular), Gökada Tahtı 12×12 (147–180, 3×4 kutular). Klavyede 10–12 için 0 ya da a, b, c. Her bölümün **tek bir çözümü** vardır ve tahmin gerektirmeden, mantıkla çözülür. Her boyutun içinde bölümler insan gibi çözen bir puanlamaya göre (tek aday, gizli tek, ipucu sayısı) kolaydan zora dizilir.
+- **500 hazır bölüm, 6 dünya; tahta büyür ve bölümler zorlaşır:** Pembe Bulutlar 4×4 (1–10), Ay Bahçesi 6×6 (11–60), Bulut Kulesi 8×8 (61–140), Yıldız Sarayı 9×9 (141–300), Kuyruklu Yıldız Yolu 10×10 (301–400, 2×5 kutular), Gökada Tahtı 12×12 (401–500, 3×4 kutular). Sonrası **Ay Botu Dünyası**. Klavyede 10–12 için 0 ya da a, b, c. Her bölümün **tek bir çözümü** vardır ve tahmin gerektirmeden, mantıkla çözülür. Her boyutun içinde bölümler insan gibi çözen bir puanlamaya göre (tek aday, gizli tek, ipucu sayısı) kolaydan zora dizilir.
 - **3 can:** yanlış sembol bir can götürür; canlar biterse bölüm baştan.
 - **Ödüller:** hatasız bitirince 3 yıldız; yıldızlar ve ✦ parıltı hücreleri coin kazandırır; oyuna 3 ipucuyla başlanır, bitince coin ile yenisi alınır (1 ipucu 10 coin, 5 ipucu 40 coin). Her 3 bölümde bir yeni piksel çıkartma açılır (10 çıkartma).
 - **Not modu:** bir hücreye aday sembolleri küçük olarak işaretle.
@@ -72,12 +78,13 @@ Sonra `http://localhost:5173`. Telefonda oynamak için klasörü GitHub Pages gi
 | Dosya | Görev |
 |---|---|
 | `src/sudoku.js` | Bulmaca üretici, tek çözüm kontrolü ve zorluk puanı (4×4, 6×6, 8×8, 9×9, 10×10, 12×12) |
-| `src/sudoku-data.js` | 180 hazır sudoku bölümü (hücre başına bir base-36 karakter); `node tools/gen-sudoku.mjs` ile yeniden üretilir |
+| `src/sudoku-data.js` | 500 hazır sudoku bölümü (hücre başına bir base-36 karakter); `node tools/gen-sudoku.mjs` ile yeniden üretilir |
 | `src/regions.js` | Ay Bölgeleri kuralları, tek çözüm kontrolü, zorluk ölçümü; 10×10 ve üstü için bölgeleri onararak tek çözüme indiren üretici |
-| `src/regions-data.js` | 200 hazır bölüm; `node tools/gen-regions.mjs` ile yeniden üretilir |
+| `src/regions-data.js` | 500 hazır bölüm; `node tools/gen-regions.mjs` ile yeniden üretilir |
 | `src/levels.js` | Bölüm tablosu, yıldız/coin/ipucu/puan/çıkartma kuralları, kayıt |
 | `api/scores.js` | Skor tablosu API'si (Vercel fonksiyonu, Neon Postgres) |
 | `tools/make-icon.py` | Uygulama simgelerini ana ekrandaki 32×32 ay+tavşan çiziminden üretir (Play Store 512 px dahil) |
+| `src/bot.js`, `src/bot-worker.js` | Ay Botu: 500'den sonraki bölümleri cihazda üretir |
 | `src/ads.js` | Ödüllü reklamlar: AdMob (Android), H5 Games Ads (web), test reklamı |
 | `tools/build-www.mjs` | Capacitor için oyunu `www/` klasörüne kopyalar |
 | `privacy.html` | Gizlilik politikası (Play Store ve AdMob için gerekli) |
@@ -92,4 +99,4 @@ Bağımlılık yok; tamamen HTML, CSS ve JavaScript. Font: Pixelify Sans (OFL, `
 ```powershell
 npm test
 ```
-Sudokudaki 180 ve Ay Bölgeleri'ndeki 200 bölümün hepsinin geçerli olduğunu ve **tam olarak bir** çözümü olduğunu, yıldız/coin/kilit/çıkartma kurallarını test eder.
+Sudokudaki 500 ve Ay Bölgeleri'ndeki 500 bölümün hepsinin geçerli olduğunu ve **tam olarak bir** çözümü olduğunu, yıldız/coin/kilit/çıkartma kurallarını test eder.

@@ -4,7 +4,7 @@
 // Scores live in a Neon Postgres table (connected through the Vercel dashboard), queried over
 // Neon's HTTP SQL endpoint so no driver package is needed. Without DATABASE_URL the endpoint
 // answers 503 and the game shows only the local score.
-import { MAX_SCORE } from "../src/levels.js";
+import { SCORE_CAP } from "../src/levels.js";
 
 const TOP = 20;
 
@@ -106,7 +106,7 @@ export function createHandler(getStore = fromEnv) {
       if (req.method !== "POST") return res.status(405).json({ error: "method" });
       const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
       const name = cleanName(body.name), score = body.score;
-      if (!validId(body.id) || name.length < 2 || !Number.isInteger(score) || score < 0 || score > MAX_SCORE)
+      if (!validId(body.id) || name.length < 2 || !Number.isInteger(score) || score < 0 || score > SCORE_CAP)
         return res.status(400).json({ error: "invalid" });
       if ((await store.hit(body.id)) > 20) return res.status(429).json({ error: "slow down" }); // 20 saves a minute
       await store.save(body.id, name, score);

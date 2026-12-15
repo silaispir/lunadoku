@@ -87,8 +87,8 @@ test("hints come from a stock and are bought with coins when it runs out", () =>
   assert.equal(spendHint(s), true);
 });
 
-test("180 sudoku levels", () => {
-  assert.equal(LEVEL_COUNT, 180);
+test("500 sudoku levels", () => {
+  assert.equal(LEVEL_COUNT, 500);
 });
 
 test("there is a symbol and a name for every value on the biggest board", async () => {

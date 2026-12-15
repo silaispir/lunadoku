@@ -3,10 +3,10 @@ import { BOXES, groups, peers } from "./sudoku.js";
 import {
   HINT_PACKS, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, buyHints, clearedCount, isUnlocked, levelPuzzle,
   choosePiece, newSave, ownsPiece, pieceUnlocked, recordWin, scoreOf, spendHint, stickersUnlocked, worldOf,
-  adViews, addAdView,
+  adViews, addAdView, isBotLevel,
 } from "./levels.js";
 import { adsAvailable, initAds, showRewarded } from "./ads.js";
-import { COIN, HERO, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
+import { BOT_FACE, COIN, HERO, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, botPiecesFor, findPiece, toDataURL } from "./sprites.js";
 import { play, setSound } from "./audio.js";
 import { R_LEVEL_COUNT, R_WORLDS, isRegionUnlocked, regionLevel, rWorldOf } from "./regions.js";
 
@@ -26,7 +26,13 @@ IMG.heart = IMG.sym[2];
 IMG.star = IMG.sym[1];
 // 1 sprite pixel = 1 image pixel; shown at an integer multiple of device pixels so every pixel is the same size
 IMG.raw = SYMBOLS.map((s) => toDataURL(s, 1));
-IMG.piece = Object.fromEntries(PIECES.map((p) => [p.id, toDataURL(p.sprite, 1)]));
+IMG.botFace = toDataURL(BOT_FACE, 1);
+const pieceImgs = new Map();
+/** 1:1 image of a piece (made on first use, so the bot's endless pieces cost nothing up front). */
+function pieceImg(p) {
+  if (!pieceImgs.has(p.id)) pieceImgs.set(p.id, toDataURL(p.sprite, 1));
+  return pieceImgs.get(p.id);
+}
 
 /** Largest CSS size <= target that maps each sprite pixel to a whole number of device pixels. */
 function crisp(spriteW, targetCss) {
@@ -114,7 +120,84 @@ function drawLines(svg, n, edges) {
     .map(([a, b, c, d]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke-width="3" vector-effect="non-scaling-stroke"/>`)
     .join("");
 }
-const pieceOf = (id) => PIECES.find((p) => p.id === id) || PIECES[0];
+const pieceOf = (id) => findPiece(id) || PIECES[0];
+
+// =====================================================================
+// Ay Botu: after the 500 made-ahead levels of a mode, the bot makes each new level on this device
+// (in a worker, see bot-worker.js). Boards it made are kept, so a level never has to be made twice.
+// =====================================================================
+const BOT_KEY = "lunadoku.bot.v1";
+let botStore = {};
+try {
+  botStore = JSON.parse(localStorage.getItem(BOT_KEY)) || {};
+} catch {
+  botStore = {};
+}
+let botWorker = null, botSeq = 0;
+const botWaiting = new Map(), botPending = new Map();
+
+function botLocal(mode, k) {
+  return import("./bot.js").then((b) => (mode === "sudoku" ? b.makeBotSudoku(k) : b.makeBotRegion(k)));
+}
+function botStartWorker() {
+  if (botWorker !== null) return botWorker;
+  try {
+    botWorker = new Worker(new URL("./bot-worker.js", import.meta.url), { type: "module" });
+    botWorker.onmessage = ({ data }) => {
+      botWaiting.get(data.id)?.resolve(data.data);
+      botWaiting.delete(data.id);
+    };
+    botWorker.onerror = () => {
+      // no module workers here: make the waiting levels on the main thread instead
+      botWorker = false;
+      for (const [id, w] of botWaiting) botLocal(w.mode, w.k).then(w.resolve);
+      botWaiting.clear();
+    };
+  } catch {
+    botWorker = false;
+  }
+  return botWorker;
+}
+/** The bot's board for the k-th bot level of `mode` ("sudoku" | "regions"). */
+function botBoard(mode, k) {
+  const key = `${mode}:${k}`;
+  if (botStore[key]) return Promise.resolve(botStore[key]);
+  if (botPending.has(key)) return botPending.get(key);
+  const job = new Promise((resolve) => {
+    const w = botStartWorker();
+    if (!w) return botLocal(mode, k).then(resolve);
+    const id = ++botSeq;
+    botWaiting.set(id, { resolve, mode, k });
+    w.postMessage({ id, mode, k });
+  }).then((data) => {
+    botStore[key] = data;
+    // keep the newest 40 boards per mode
+    const keys = Object.keys(botStore).filter((x) => x.startsWith(`${mode}:`)).sort((a, b) => +b.split(":")[1] - +a.split(":")[1]);
+    keys.slice(40).forEach((x) => delete botStore[x]);
+    try {
+      localStorage.setItem(BOT_KEY, JSON.stringify(botStore));
+    } catch {
+      /* storage full: the board is still used this session */
+    }
+    botPending.delete(key);
+    return data;
+  });
+  botPending.set(key, job);
+  return job;
+}
+/** Waits for a bot level, showing the bot at work if it takes more than a moment. */
+async function botLevel(mode, k) {
+  const job = botBoard(mode, k);
+  const wait = setTimeout(() => {
+    $("#bot-face").src = IMG.botFace;
+    fitPixels($("#botwait"));
+    $("#botwait").hidden = false;
+  }, 150);
+  const data = await job;
+  clearTimeout(wait);
+  $("#botwait").hidden = true;
+  return data;
+}
 
 // --- save game
 function loadSave() {
@@ -163,8 +246,7 @@ function toast(text) {
 }
 
 function nextLevel() {
-  for (let l = 1; l <= LEVEL_COUNT; l++) if (!save.stars[l]) return l;
-  return LEVEL_COUNT;
+  for (let l = 1; ; l++) if (!save.stars[l]) return l;
 }
 
 // --- home
@@ -175,7 +257,7 @@ function renderHome() {
   const cleared = clearedCount(save);
   const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
   $("#progress-text").textContent = cleared
-    ? `${cleared}/${LEVEL_COUNT + R_LEVEL_COUNT} bölüm · ${stars + Object.values(save.rstars || {}).reduce((a, b) => a + b, 0)} yıldız`
+    ? `${cleared} bölüm · ${stars + Object.values(save.rstars || {}).reduce((a, b) => a + b, 0)} yıldız`
     : "İlk bölüm seni bekliyor!";
   $("#play").textContent = Object.keys(save.stars).length ? `Sudoku · ${nextLevel()}` : "Sudoku";
   $("#play-regions").textContent = Object.keys(save.rstars || {}).length ? `Ay Bölgeleri · ${nextRLevel()}` : "Ay Bölgeleri";
@@ -209,6 +291,22 @@ function worldHTML(w, levels, starsOf) {
   return `<div class="world"><h3>${w.name} <small>${w.size}×${w.size}</small><span class="wstars">★ ${got}/${max}</span></h3>
     <div class="wbar"><i style="width:${(got / max) * 100}%"></i></div><div class="levels stagger">${levels.join("")}</div></div>`;
 }
+/** The bot's endless world: every level played so far, then a few locked ones to come. */
+function botWorldHTML(from, next, starsOf, attr, unlocked) {
+  const to = Math.ceil((Math.max(next, from) + 8 - from + 1) / 4) * 4 + from - 1;
+  let got = 0;
+  const levels = [];
+  for (let l = from; l <= to; l++) {
+    const s = starsOf(l) || 0;
+    got += s;
+    const cls = !unlocked(l) ? "locked" : l === next && !s ? "next" : "";
+    levels.push(`<button class="level bot ${cls}" ${attr}="${l}">${l}<span class="lstars">${"★".repeat(s)}</span></button>`);
+  }
+  return `<div class="world bot-world"><h3><img class="bot-ico" src="${IMG.botFace}" data-px="16" data-size="32" alt="" />Ay Botu Dünyası
+      <small>sonsuz</small><span class="wstars">★ ${got}</span></h3>
+    <p class="bot-note">Hazır bölümler bitince Ay Botu her bölümü senin için yeni üretir. Bölümler hiç bitmez!</p>
+    <div class="levels stagger">${levels.join("")}</div></div>`;
+}
 function renderMap() {
   const next = nextLevel();
   $("#worlds").innerHTML = WORLDS.map((w) => {
@@ -219,7 +317,8 @@ function renderMap() {
       levels.push(`<button class="level ${cls}" data-level="${l}">${l}<span class="lstars">${"★".repeat(s)}</span></button>`);
     }
     return worldHTML(w, levels, (l) => save.stars[l]);
-  }).join("");
+  }).join("") + botWorldHTML(LEVEL_COUNT + 1, next, (l) => save.stars[l], "data-level", (l) => isUnlocked(save, l));
+  fitPixels($("#worlds"));
 }
 $("#worlds").addEventListener("click", (e) => {
   const b = e.target.closest("[data-level]");
@@ -250,9 +349,11 @@ function renderStickers() {
 // --- game
 let G = null;
 
-function startLevel(level) {
+async function startLevel(level) {
   mode = "sudoku";
-  const p = levelPuzzle(level);
+  const bot = isBotLevel(level) ? await botLevel("sudoku", level - LEVEL_COUNT - 1) : null;
+  const p = levelPuzzle(level, bot);
+  if (level >= LEVEL_COUNT) botBoard("sudoku", level - LEVEL_COUNT); // the bot gets the next one ready
   G = {
     level, size: p.size, solution: p.solution, given: p.puzzle.map(Boolean), grid: p.puzzle.slice(),
     notes: p.puzzle.map(() => new Set()), sparkles: new Set(p.sparkles), sparklesEarned: 0,
@@ -534,21 +635,23 @@ document.addEventListener("keydown", (e) => {
 // --- end of level
 function win() {
   G.over = true;
-  finishLevel("stars", G.level, { mistakes: G.mistakes, sparkles: G.sparklesEarned }, G.level < LEVEL_COUNT);
+  finishLevel("stars", G.level, { mistakes: G.mistakes, sparkles: G.sparklesEarned }, G.level === LEVEL_COUNT);
 }
 
 /** Records a win in either mode, then shows stars, coins, points and anything newly unlocked. */
-function finishLevel(key, level, stats, hasNext) {
-  const piecesBefore = new Set(PIECES.filter((p) => p.unlock && pieceUnlocked(save, p)).map((p) => p.id));
+function finishLevel(key, level, stats, botStarts = false) {
+  const gifts = () => [...PIECES.filter((p) => p.unlock), ...botPiecesFor(clearedCount(save), 1)];
+  const piecesBefore = new Set(gifts().filter((p) => pieceUnlocked(save, p)).map((p) => p.id));
   const scoreBefore = scoreOf(save);
   const result = recordWin(save, level, stats, key);
   result.points = scoreOf(save) - scoreBefore;
-  result.newPiece = PIECES.find((p) => p.unlock && pieceUnlocked(save, p) && !piecesBefore.has(p.id)) || null;
-  celebrate(result, hasNext);
+  result.newPiece = gifts().find((p) => pieceUnlocked(save, p) && !piecesBefore.has(p.id)) || null;
+  result.botStarts = botStarts;
+  celebrate(result);
   submitScore();
 }
 
-function celebrate(result, hasNext) {
+function celebrate(result) {
   persist();
   play("win");
   confetti();
@@ -558,7 +661,7 @@ function celebrate(result, hasNext) {
   const np = $("#win-piece");
   np.hidden = !result.newPiece;
   if (result.newPiece) {
-    $("#win-piece-img").src = IMG.piece[result.newPiece.id];
+    $("#win-piece-img").src = pieceImg(result.newPiece);
     $("#win-piece-name").textContent = result.newPiece.name;
     fitPixels(np);
   }
@@ -595,12 +698,17 @@ function celebrate(result, hasNext) {
     $("#win-sticker-img").src = IMG.sticker[result.newSticker];
     $("#win-sticker-name").textContent = STICKER_NAMES[result.newSticker];
   }
-  $("#win-next").textContent = hasNext ? "Sonraki bölüm" : "Tüm bölümler bitti! ✦";
+  $("#win-next").textContent = "Sonraki bölüm";
+  const bot = $("#win-bot");
+  bot.hidden = !result.botStarts;
+  if (result.botStarts) {
+    $("#win-bot-img").src = IMG.botFace;
+    fitPixels(bot);
+  }
 }
 $("#win-next").addEventListener("click", () => {
-  if (mode === "regions") R.level < R_LEVEL_COUNT ? startRLevel(R.level + 1) : show("stickers");
-  else if (G.level < LEVEL_COUNT) startLevel(G.level + 1);
-  else show("stickers");
+  if (mode === "regions") startRLevel(R.level + 1);
+  else startLevel(G.level + 1);
 });
 
 function lose() {
@@ -680,8 +788,7 @@ const REGION_COLORS = ["#ffa8cf", "#c6abff", "#a3e6c4", "#ffc9a3", "#a6d4ff", "#
 let R = null;
 
 function nextRLevel() {
-  for (let l = 1; l <= R_LEVEL_COUNT; l++) if (!(save.rstars || {})[l]) return l;
-  return R_LEVEL_COUNT;
+  for (let l = 1; ; l++) if (!(save.rstars || {})[l]) return l;
 }
 
 function renderRMap() {
@@ -694,7 +801,8 @@ function renderRMap() {
       levels.push(`<button class="level ${cls}" data-rlevel="${l}">${l}<span class="lstars">${"★".repeat(s)}</span></button>`);
     }
     return worldHTML(w, levels, (l) => rs[l]);
-  }).join("");
+  }).join("") + botWorldHTML(R_LEVEL_COUNT + 1, next, (l) => rs[l], "data-rlevel", (l) => isRegionUnlocked(save, l));
+  fitPixels($("#rworlds"));
 }
 $("#rworlds").addEventListener("click", (e) => {
   const b = e.target.closest("[data-rlevel]");
@@ -709,9 +817,11 @@ $("#rworlds").addEventListener("click", (e) => {
   startRLevel(l);
 });
 
-function startRLevel(level) {
+async function startRLevel(level) {
   mode = "regions";
-  const p = regionLevel(level);
+  const bot = level > R_LEVEL_COUNT ? await botLevel("regions", level - R_LEVEL_COUNT - 1) : null;
+  const p = regionLevel(level, bot);
+  if (level >= R_LEVEL_COUNT) botBoard("regions", level - R_LEVEL_COUNT); // the bot gets the next one ready
   R = {
     level, n: p.n, regions: p.regions, solution: p.solution,
     state: new Array(p.n * p.n).fill(""), // "" | "x" (player's mark) | "moon"
@@ -759,7 +869,7 @@ function renderRCell(i) {
   const cell = $(`#rboard .rcell[data-i="${i}"]`);
   const s = R.state[i];
   const p = pieceOf(save.piece);
-  cell.innerHTML = s === "moon" ? `<img class="piece" src="${IMG.piece[p.id]}" data-px="16" data-frac="0.84" alt="${p.name}" />`
+  cell.innerHTML = s === "moon" ? `<img class="piece" src="${pieceImg(p)}" data-px="16" data-frac="0.84" alt="${p.name}" />`
     : s === "x" ? `<span class="x">✕</span>` : "";
   if (s === "moon") fitPixels(cell);
 }
@@ -771,7 +881,7 @@ function setHelp() {
 
 function renderPieceTool() {
   const img = $("#rpiece-img");
-  img.src = IMG.piece[pieceOf(save.piece).id];
+  img.src = pieceImg(pieceOf(save.piece));
   img.dataset.px = 16;
   img.dataset.size = 32;
   fitPixels(img.parentElement);
@@ -794,7 +904,7 @@ function renderShop() {
     const cls = [owned ? "" : "locked", earned ? "" : "sealed", sel ? "selected" : "", shopPending === p.id ? "pending" : "",
       p.ads ? "premium" : ""].join(" ");
     return `<button class="shop-item ${cls}" data-piece="${p.id}">
-      <img src="${IMG.piece[p.id]}" data-px="16" data-size="48" alt="" /><span>${p.name}</span><span class="price">${label}</span></button>`;
+      <img src="${pieceImg(p)}" data-px="16" data-size="48" alt="" /><span>${p.name}</span><span class="price">${label}</span></button>`;
   };
   const cleared = clearedCount(save);
   $("#shop-grid").innerHTML = `
@@ -803,12 +913,15 @@ function renderShop() {
     <h4 class="shop-h">Coin ile</h4>
     ${PIECES.filter((p) => p.price).sort((a, b) => a.price - b.price).map(item).join("")}
     <h4 class="shop-h">Bölüm ödülleri <small>${cleared} bölüm bitti</small></h4>
-    ${PIECES.filter((p) => !p.price && !p.ads).map(item).join("")}`;
+    ${PIECES.filter((p) => !p.price && !p.ads).map(item).join("")}
+    <h4 class="shop-h bot-h"><img class="bot-ico" src="${IMG.botFace}" data-px="16" data-size="24" alt="" />Ay Botu taşları
+      <small>20 bölümde bir</small></h4>
+    ${botPiecesFor(cleared, 3).map(item).join("")}`;
   const bar = $("#buy-bar");
   bar.hidden = !shopPending;
   if (shopPending) {
     const p = pieceOf(shopPending), short = p.price - save.coins;
-    $("#buy-img").src = IMG.piece[p.id];
+    $("#buy-img").src = pieceImg(p);
     $("#buy-name").textContent = p.name;
     $("#buy-cost").innerHTML = p.ads
       ? `▶ ${p.ads} reklam izle · ${adViews(save, p)}/${p.ads}`
@@ -946,7 +1059,7 @@ function wrongGhost(i) {
   const p = pieceOf(save.piece);
   const img = document.createElement("img");
   img.className = "piece ghost";
-  img.src = IMG.piece[p.id];
+  img.src = pieceImg(p);
   img.dataset.px = 16;
   img.dataset.frac = 0.84;
   img.alt = "";
@@ -1021,7 +1134,7 @@ function placeMoon(i, { hinted = false } = {}) {
   play("group");
   if (R.state.filter((s) => s === "moon").length === n) {
     R.over = true;
-    setTimeout(() => finishLevel("rstars", R.level, { mistakes: R.mistakes, sparkles: 0 }, R.level < R_LEVEL_COUNT), 650);
+    setTimeout(() => finishLevel("rstars", R.level, { mistakes: R.mistakes, sparkles: 0 }, R.level === R_LEVEL_COUNT), 650);
   }
 }
 

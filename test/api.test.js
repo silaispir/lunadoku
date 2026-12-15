@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanName, createHandler, neonStore } from "../api/scores.js";
-import { MAX_SCORE } from "../src/levels.js";
+import { SCORE_CAP } from "../src/levels.js";
 
 /** In-memory stand-in for the store, with the same rules (best score kept, ties by who got there first). */
 function memoryStore() {
@@ -54,7 +54,7 @@ test("leaderboard: rejects bad input, rate limits and works without a database",
   const bad = (body) => call(h, { method: "POST", body }).then((r) => r.code);
   assert.equal(await bad({ id: "x", name: "Ok Ad", score: 1 }), 400);
   assert.equal(await bad({ id: "player-cccc", name: "!", score: 1 }), 400);
-  assert.equal(await bad({ id: "player-cccc", name: "Ad", score: MAX_SCORE + 1 }), 400);
+  assert.equal(await bad({ id: "player-cccc", name: "Ad", score: SCORE_CAP + 1 }), 400);
   assert.equal(await bad({ id: "player-cccc", name: "Ad", score: 1.5 }), 400);
   for (let k = 0; k < 20; k++) assert.equal(await bad({ id: "player-dddd", name: "Hızlı", score: k }), 200);
   assert.equal(await bad({ id: "player-dddd", name: "Hızlı", score: 99 }), 429);

@@ -15,7 +15,7 @@ test("every Ay Bölgeleri level is valid and has exactly one solution", () => {
 });
 
 test("regions are connected", () => {
-  for (const l of [1, 15, 30, 60, 75, 100, 106, 137, 169, 200]) {
+  for (const l of [1, 15, 40, 82, 152, 242, 352, 400, 437, 500]) {
     const { n, regions } = regionLevel(l);
     for (let g = 0; g < n; g++) {
       const cells = regions.map((v, i) => (v === g ? i : -1)).filter((i) => i >= 0);
@@ -40,7 +40,7 @@ test("boards grow from 5x5 to 12x12 and get harder within each size", async () =
   const { R_WORLDS, searchEffort } = await import("../src/regions.js");
   const sizes = [...Array(R_LEVEL_COUNT)].map((_, i) => regionLevel(i + 1).n);
   assert.deepEqual([sizes[0], sizes[sizes.length - 1]], [5, 12]);
-  assert.equal(R_LEVEL_COUNT, 200);
+  assert.equal(R_LEVEL_COUNT, 500);
   for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] >= sizes[i - 1], `size drops at level ${i + 1}`);
   assert.deepEqual(R_WORLDS.map((w) => w.size), [5, 6, 7, 8, 9, 10, 11, 12]);
   for (const w of R_WORLDS) {

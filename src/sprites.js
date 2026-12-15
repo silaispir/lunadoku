@@ -23,6 +23,15 @@ export const PAL = {
   A: "#ef8c45",
   t: "#8fe3d6", // teal
   T: "#4fbfae",
+  // colour themes of the bot's pieces: light, mid, dark (see BOT_THEMES)
+  1: "#fff2c2", 2: "#ffd05c", 3: "#e09a2e",
+  4: "#e3fff4", 5: "#9fe8cf", 6: "#4fbfa0",
+  7: "#fff0f7", 8: "#ffb3d6", 9: "#ef7fb3",
+  d: "#f3ecff", e: "#cdb6ff", f: "#9a7ae0",
+  h: "#effaff", i: "#a9dcff", j: "#66aee6",
+  m: "#fff1ea", q: "#ffb3a0", s: "#f08070",
+  u: "#fbffe0", v: "#e6f07a", x: "#b5c23d",
+  z: "#fff4ea", D: "#ffcf9e", E: "#f0a060",
 };
 
 const inCircle = (x, y, cx, cy, r) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
@@ -239,8 +248,6 @@ const HERO_BUNNY = make(H, H, (x, y) => {
   for (const ex of [18, 23]) {
     if (inEllipse(x, y, ex, 5.4, 1.7, 4.4)) return inEllipse(x, y, ex, 5.8, 0.6, 3) ? "p" : "w";
   }
-  // star hugged in the paws
-  if (inPolygon(x, y, starPts(20.5, 20.4, 3.4, 1.5))) return "y";
   // head
   if (inCircle(x, y, 20.5, 12.6, 4.6)) {
     if ((Math.floor(x) === 18 || Math.floor(x) === 22) && Math.floor(y) === 12) return "o"; // closed eyes
@@ -249,13 +256,26 @@ const HERO_BUNNY = make(H, H, (x, y) => {
     return "w";
   }
   // body sitting in the crescent
-  if (inEllipse(x, y, 20.5, 20.2, 5.4, 4.4)) return "w";
+  if (inEllipse(x, y, 20.5, 21.4, 6, 5)) return "w";
   return null;
+}, { shine: false });
+// the star the bunny hugs: hand-placed pixels (a formula star is mush at this size), its own outline
+const HERO_STAR_ROWS = [
+  "...y...",
+  "..yyy..",
+  "yyywyyY",
+  ".yyyyY.",
+  "..yyY..",
+  ".yY.YY.",
+];
+const HERO_STAR = make(H, H, (x, y) => {
+  const r = Math.floor(y) - 18, c = Math.floor(x) - 17;
+  return r >= 0 && r < HERO_STAR_ROWS.length && c >= 0 && c < 7 && HERO_STAR_ROWS[r][c] !== "." ? HERO_STAR_ROWS[r][c] : null;
 }, { shine: false });
 const sparkle = (cx, cy, r) => make(H, H, (x, y) =>
   (Math.abs(x - cx) < 0.6 && Math.abs(y - cy) < r) || (Math.abs(y - cy) < 0.6 && Math.abs(x - cx) < r) ? "w" : null,
   { shine: false });
-export const HERO = layer(HERO_MOON, HERO_BUNNY, sparkle(28.6, 9.6, 2.4), sparkle(4.6, 4.6, 1.6), sparkle(29.4, 27.6, 1.6));
+export const HERO = layer(HERO_MOON, HERO_BUNNY, HERO_STAR, sparkle(28.6, 9.6, 2.4), sparkle(4.6, 4.6, 1.6), sparkle(29.4, 27.6, 1.6));
 
 /** Render to a data URL at `scale` pixels per sprite pixel (browser only). */
 export function toDataURL(sprite, scale = 4, palette = PAL) {
@@ -793,6 +813,98 @@ const FAIRY = make(M, M, (x, y) => {
   return null;
 }, { shine: false });
 
+
+// Ay Botu, the little robot that makes new levels and pieces
+export const BOT_FACE = make(M, M, (x, y) => {
+  if (inCircle(x, y, 8, 2.2, 1.5)) return inCircle(x, y, 7.6, 1.8, 0.5) ? "w" : "y";
+  if (Math.abs(x - 8) < 0.5 && y > 3.6 && y < 4.6) return "L";
+  if ((x > 0.8 && x < 2.4 && y > 6.4 && y < 9.6) || (x > 13.6 && x < 15.2 && y > 6.4 && y < 9.6)) return "L";
+  if (x > 4.6 && x < 11.4 && y > 12 && y < 15.6) return inCircle(x, y, 7.4, 13.6, 0.7) || inCircle(x, y, 8.6, 13.6, 0.7) || inPolygon(x, y, [[6.6, 13.9], [9.4, 13.9], [8, 15.3]]) ? "p" : "L";
+  const head = x > 2.4 && x < 13.6 && y > 4.6 && y < 12 &&
+    !(x < 3.4 && y < 5.6) && !(x > 12.6 && y < 5.6) && !(x < 3.4 && y > 11) && !(x > 12.6 && y > 11);
+  if (!head) return null;
+  if (x > 4 && x < 12 && y > 6 && y < 10.4) {
+    const c = Math.floor(x), r = Math.floor(y);
+    if ((r === 6 || r === 7) && (c === 5 || c === 6 || c === 9 || c === 10)) return "b"; // eyes
+    if (r === 9 && (c === 7 || c === 8)) return "p"; // mouth
+    return "n";
+  }
+  if (inEllipse(x, y, 3.8, 10.8, 0.7, 0.5) || inEllipse(x, y, 12.2, 10.8, 0.7, 0.5)) return "p";
+  return "l";
+}, { shine: false });
+
+// =====================================================================
+// The bot's pieces: Ay Botu makes a new gift piece for every 20 levels after the hand-made gifts.
+// Each one is a base drawing in a colour theme with an accessory, e.g. "Taçlı Nane Kedi".
+// They are made from their number alone, so piece N is the same for every player.
+// =====================================================================
+const BOT_BASES = [
+  ["Tavşan", BUNNY], ["Kedi", CAT], ["Yıldız", STAR], ["Kalp", HEART], ["Hilal", MOON], ["Ayıcık", TEDDY],
+  ["Baykuş", OWL], ["Kurbağa", FROG], ["Ördek", DUCK], ["Penguen", PENGUIN], ["Civciv", CHICK], ["Ahtapot", OCTOPUS],
+  ["Hayalet", GHOST], ["Balon", BALLOON], ["Kabuk", SHELL], ["Kelebek", BUTTERFLY], ["Lale", TULIP], ["Kiraz", CHERRY],
+  ["Donut", DONUT], ["Makaron", MACARON], ["Lolipop", LOLLIPOP], ["Dondurma", ICECREAM], ["Yonca", CLOVER],
+  ["Ayçiçeği", SUNFLOWER], ["Elmas", GEM], ["Mantar", STICKER_SPRITES.mushroom],
+];
+const BOT_THEMES = [
+  ["Altın", "123"], ["Nane", "456"], ["Şeker", "789"], ["Lavanta", "def"],
+  ["Buz", "hij"], ["Mercan", "mqs"], ["Limon", "uvx"], ["Şeftali", "zDE"],
+];
+const LIGHT = new Set(["w", "c"]), DARK = new Set(["P", "L", "Y", "B", "G", "T", "A", "K"]);
+/** Palette swap by brightness: whites become the theme's light, mids its mid, shades its dark. */
+function theme(sprite, [light, mid, dark]) {
+  return { w: sprite.w, h: sprite.h, px: sprite.px.map((k) => (!k || k === "o" || k === "n" ? k : LIGHT.has(k) ? light : DARK.has(k) ? dark : mid)) };
+}
+const ACCESSORIES = [
+  ["", null],
+  ["Taçlı", make(M, M, (x, y) => (inPolygon(x, y, [[9.6, 6], [9.6, 0.6], [11.4, 2.6], [12.8, 0.2], [14.2, 2.6], [16, 0.6], [16, 6]])
+    ? (inCircle(x, y, 12.8, 4.4, 0.8) ? "r" : y > 5 ? "Y" : "y") : null), { shine: false })],
+  ["Kurdeleli", make(M, M, (x, y) => (inCircle(x, y, 13, 3, 0.9) ? "P"
+    : inPolygon(x, y, [[13, 3], [10.4, 1], [10.4, 5]]) || inPolygon(x, y, [[13, 3], [15.6, 1], [15.6, 5]]) ? "p" : null), { shine: false })],
+  ["Yıldızlı", make(M, M, (x, y) => (inPolygon(x, y, starPts(13, 3.2, 3, 1.3)) ? "y" : null), { shine: false })],
+  ["Kalpli", make(M, M, (x, y) => (inCircle(x, y, 12, 2.4, 1.3) || inCircle(x, y, 14.2, 2.4, 1.3) ||
+    inPolygon(x, y, [[10.7, 2.8], [15.5, 2.8], [13.1, 5.6]]) ? "r" : null), { shine: false })],
+];
+// every combination once (26 x 8 x 5 = 1040 pieces) in an order where the drawing changes every time
+const BOT_BASE_ORDER = (() => {
+  const order = BOT_BASES.map((_, i) => i);
+  let seed = 2026;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+})();
+const BOT_TOTAL = BOT_BASES.length * BOT_THEMES.length * ACCESSORIES.length;
+function botCombo(k) {
+  const nb = BOT_BASES.length, r = k % nb, j = Math.floor(k / nb) % (BOT_THEMES.length * ACCESSORIES.length);
+  return [BOT_BASE_ORDER[r], (j + r) % BOT_THEMES.length, (Math.floor(j / BOT_THEMES.length) + r) % ACCESSORIES.length];
+}
+export const BOT_GIFT_FROM = 400; // first bot gift after this many cleared levels
+export const BOT_GIFT_EVERY = 20;
+const botCache = new Map();
+
+/** The k-th piece made by the bot (k = 0, 1, 2, ...). */
+export function botPiece(k) {
+  if (!botCache.has(k)) {
+    const [b, t, a] = botCombo(k), round = Math.floor(k / BOT_TOTAL);
+    const [baseName, base] = BOT_BASES[b], [themeName, keys] = BOT_THEMES[t], [accName, acc] = ACCESSORIES[a];
+    const body = theme(base, keys);
+    botCache.set(k, {
+      id: `bot-${k}`, bot: true, price: 0, unlock: BOT_GIFT_FROM + k * BOT_GIFT_EVERY,
+      name: [accName, themeName, baseName].filter(Boolean).join(" ") + (round ? ` ${"✦".repeat(Math.min(round, 3))}` : ""),
+      sprite: acc ? layer(body, acc) : body,
+    });
+  }
+  return botCache.get(k);
+}
+
+/** Bot pieces a player with `cleared` levels has earned, plus the next `ahead` still to come. */
+export function botPiecesFor(cleared, ahead = 3) {
+  const earned = cleared < BOT_GIFT_FROM ? 0 : Math.floor((cleared - BOT_GIFT_FROM) / BOT_GIFT_EVERY) + 1;
+  return [...Array(earned + ahead)].map((_, k) => botPiece(k));
+}
+
 /**
  * Pieces the player can put on the board. Free ones are owned from the start, `unlock` ones
  * open after that many cleared levels (both modes), and the rest are bought with coins.
@@ -868,3 +980,9 @@ export const PIECES = [
   { id: "fairy", name: "Ay Perisi", price: 0, ads: 3, sprite: FAIRY },
   { id: "pinkteddy", name: "Pembe Ayıcık", price: 0, ads: 3, sprite: recolor(TEDDY, { k: "p", c: "w", p: "P" }) },
 ];
+
+/** Finds a piece by id, including the bot's pieces ("bot-N"). */
+export function findPiece(id) {
+  const m = /^bot-(\d+)$/.exec(id || "");
+  return m ? botPiece(+m[1]) : PIECES.find((p) => p.id === id);
+}

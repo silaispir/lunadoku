@@ -3,6 +3,7 @@
 // boards grow 4x4 -> 6x6 -> 8x8 -> 9x9 -> 10x10 -> 12x12 and, within each size, get harder (logicScore).
 import { SUDOKU_LEVELS } from "./sudoku-data.js";
 import { R_LEVELS } from "./regions-data.js";
+import { botRegionSize, botSudokuSpec } from "./bot.js";
 
 export const LEVEL_COUNT = SUDOKU_LEVELS.length;
 export const MAX_LIVES = 3;
@@ -25,23 +26,31 @@ export const WORLDS = [
   return { ...w, from: Math.min(...levels), to: Math.max(...levels) };
 });
 
+/** Levels after the made-ahead ones come from the level bot and never run out. */
+export const BOT_WORLD = { name: "Ay Botu Dünyası", bot: true };
+export const isBotLevel = (level) => level > LEVEL_COUNT;
+
 export function worldOf(level) {
+  if (isBotLevel(level)) return { ...BOT_WORLD, size: botSudokuSpec(level - LEVEL_COUNT - 1).size, from: LEVEL_COUNT + 1, to: Infinity };
   return WORLDS.find((w) => level >= w.from && level <= w.to);
 }
 
 /** Cells that pay bonus coins when filled correctly ("parıltı" cells). */
 function sparkleCells(puzzle, level) {
   const empty = [...puzzle.keys()].filter((i) => !puzzle[i]);
-  const n = Math.min(empty.length, 1 + Math.floor(level / 10));
+  // one more every 25 levels, at most 6, so long games do not turn the whole board into sparkles
+  const n = Math.min(empty.length, 6, 1 + Math.floor(level / 25));
   const out = [];
   for (let k = 0; k < n; k++) out.push(empty[(level * 7 + k * 13) % empty.length]);
   return [...new Set(out)];
 }
 
 const cache = new Map();
-export function levelPuzzle(level) {
+/** Level data; bot levels pass the board the bot made (see bot.js), made-ahead ones come from the table. */
+export function levelPuzzle(level, botData = null) {
   if (!cache.has(level)) {
-    const d = SUDOKU_LEVELS[level - 1];
+    const d = botData || SUDOKU_LEVELS[level - 1];
+    if (!d) throw new Error(`level ${level} needs the bot's board`);
     // one base-36 character per cell, so 10..12 are stored as "a".."c"
     const dec = (s) => [...s].map((ch) => parseInt(ch, 36));
     const p = { size: d.size, puzzle: dec(d.puzzle), solution: dec(d.solution), score: d.score };
@@ -120,12 +129,23 @@ export function buyHints(save, pack) {
 
 // --- leaderboard score: every star is worth 10 points per row of its board, so bigger boards count more
 const SIZES = { stars: SUDOKU_LEVELS.map((l) => l.size), rstars: R_LEVELS.map((l) => l.n) };
+/** Best score from the made-ahead levels; bot levels add more on top. */
 export const MAX_SCORE = 3 * 10 * [...SIZES.stars, ...SIZES.rstars].reduce((a, b) => a + b, 0);
+/** Highest score the leaderboard accepts: every made-ahead level plus 20000 bot levels at 3 stars on 12x12. */
+export const SCORE_CAP = MAX_SCORE + 20000 * 3 * 10 * 12;
+
+export function boardSize(key, level) {
+  const made = SIZES[key][level - 1];
+  if (made) return made;
+  const k = level - SIZES[key].length - 1;
+  if (k < 0) return 0;
+  return key === "stars" ? botSudokuSpec(k).size : botRegionSize(k);
+}
 
 export function scoreOf(save) {
   let score = 0;
   for (const key of ["stars", "rstars"])
-    for (const [level, stars] of Object.entries(save[key] || {})) score += (SIZES[key][level - 1] || 0) * 10 * Math.min(3, stars);
+    for (const [level, stars] of Object.entries(save[key] || {})) score += boardSize(key, +level) * 10 * Math.min(3, stars);
   return score;
 }
 
