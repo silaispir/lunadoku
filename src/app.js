@@ -3,7 +3,7 @@ import { BOXES, groups, peers } from "./sudoku.js";
 import {
   HINT_PACKS, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, buyHints, clearedCount, isUnlocked, levelPuzzle,
   choosePiece, newSave, ownsPiece, pieceUnlocked, recordWin, scoreOf, spendHint, stickersUnlocked, worldOf,
-  adViews, addAdView, isBotLevel,
+  adViews, addAdView, isBotLevel, setNumbers, upgradeSave,
 } from "./levels.js";
 import { adsAvailable, initAds, showRewarded } from "./ads.js";
 import { BOT_FACE, COIN, HERO, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, botPiecesFor, findPiece, toDataURL } from "./sprites.js";
@@ -202,7 +202,7 @@ async function botLevel(mode, k) {
 // --- save game
 function loadSave() {
   try {
-    return { ...newSave(), ...JSON.parse(localStorage.getItem(SAVE_KEY)) };
+    return upgradeSave({ ...newSave(), ...JSON.parse(localStorage.getItem(SAVE_KEY)) });
   } catch {
     return newSave();
   }
@@ -277,7 +277,7 @@ $("#toggle-sound").addEventListener("click", () => {
   play("tap");
 });
 $("#toggle-numbers").addEventListener("click", () => {
-  save.numbers = !save.numbers;
+  setNumbers(save, !save.numbers);
   persist();
   renderHome();
   play("tap");
@@ -892,6 +892,7 @@ let shopPending = null; // id of the locked piece waiting for confirmation
 
 function openShop() {
   shopPending = null;
+  $("#shop-grid").scrollTop = 0;
   renderShop();
   $("#shop").hidden = false;
   play("tap");
@@ -906,8 +907,8 @@ function renderShop() {
     return `<button class="shop-item ${cls}" data-piece="${p.id}">
       <img src="${pieceImg(p)}" data-px="16" data-size="48" alt="" /><span>${p.name}</span><span class="price">${label}</span></button>`;
   };
-  const cleared = clearedCount(save);
-  $("#shop-grid").innerHTML = `
+  const cleared = clearedCount(save), grid = $("#shop-grid"), keep = grid.scrollTop;
+  grid.innerHTML = `
     <h4 class="shop-h">✦ Özel taşlar <small>reklam izleyerek aç</small></h4>
     ${PIECES.filter((p) => p.ads).map(item).join("")}
     <h4 class="shop-h">Coin ile</h4>
@@ -919,6 +920,7 @@ function renderShop() {
     ${botPiecesFor(cleared, 3).map(item).join("")}`;
   const bar = $("#buy-bar");
   bar.hidden = !shopPending;
+  grid.scrollTop = keep; // re-rendering the list keeps your place in it
   if (shopPending) {
     const p = pieceOf(shopPending), short = p.price - save.coins;
     $("#buy-img").src = pieceImg(p);

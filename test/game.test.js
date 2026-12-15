@@ -170,3 +170,13 @@ test("premium pieces open after watching their rewarded ads, never with coins", 
   assert.equal(choosePiece(s, two), "selected");
   assert.equal(s.coins, 9999);
 });
+
+test("numbers are on by default, and a player who turns them off keeps that", async () => {
+  const { newSave, setNumbers, upgradeSave } = await import("../src/levels.js");
+  assert.equal(newSave().numbers, true);
+  // an older save made when numbers were off by default
+  assert.equal(upgradeSave({ ...newSave(), numbers: false, numbersPicked: undefined }).numbers, true);
+  const s = newSave();
+  setNumbers(s, false);
+  assert.equal(upgradeSave(JSON.parse(JSON.stringify(s))).numbers, false);
+});

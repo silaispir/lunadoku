@@ -37,7 +37,7 @@ Bütün reklamlar ödüllüdür ve oyuncu "▶ Reklam izle" düğmesine basınca
 - Kurulum: Vercel panelinde proje → Storage → Neon (ücretsiz) → projeye bağla. `DATABASE_URL` otomatik eklenir; tablolar ilk istekte kendiliğinden oluşur.
 
 ### Sudoku
-- **Rakam yerine semboller:** ay, yıldız, kalp, bulut, çiçek, gezegen, elmas, mantar, kurdele; büyük tahtalarda çilek, yonca ve kurabiye de gelir. Ana menüden "Rakamlar" açılırsa klasik sudoku gibi rakamlarla oynanır.
+- **Rakamlar ya da semboller:** oyun klasik sudoku gibi rakamlarla açılır. Ana menüden "Rakamlar" kapatılırsa rakamların yerine semboller gelir: ay, yıldız, kalp, bulut, çiçek, gezegen, elmas, mantar, kurdele; büyük tahtalarda çilek, yonca ve kurabiye de. Rakamlar oyunun kendi köşeli piksel yazı tipiyle çizilir (`tools/make-digits.py`), böylece 5 ile S, 3 ile 8 karışmaz.
 - **500 hazır bölüm, 6 dünya; tahta büyür ve bölümler zorlaşır:** Pembe Bulutlar 4×4 (1–10), Ay Bahçesi 6×6 (11–60), Bulut Kulesi 8×8 (61–140), Yıldız Sarayı 9×9 (141–300), Kuyruklu Yıldız Yolu 10×10 (301–400, 2×5 kutular), Gökada Tahtı 12×12 (401–500, 3×4 kutular). Sonrası **Ay Botu Dünyası**. Klavyede 10–12 için 0 ya da a, b, c. Her bölümün **tek bir çözümü** vardır ve tahmin gerektirmeden, mantıkla çözülür. Her boyutun içinde bölümler insan gibi çözen bir puanlamaya göre (tek aday, gizli tek, ipucu sayısı) kolaydan zora dizilir.
 - **3 can:** yanlış sembol bir can götürür; canlar biterse bölüm baştan.
 - **Ödüller:** hatasız bitirince 3 yıldız; yıldızlar ve ✦ parıltı hücreleri coin kazandırır; oyuna 3 ipucuyla başlanır, bitince coin ile yenisi alınır (1 ipucu 10 coin, 5 ipucu 40 coin). Her 3 bölümde bir yeni piksel çıkartma açılır (10 çıkartma).

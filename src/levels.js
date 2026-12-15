@@ -84,9 +84,21 @@ export function stickersUnlocked(cleared) {
 // --- save game
 export function newSave() {
   return {
-    version: 1, stars: {}, rstars: {}, coins: 0, hints: START_HINTS, sound: true, numbers: false,
+    version: 1, stars: {}, rstars: {}, coins: 0, hints: START_HINTS, sound: true, numbers: true, numbersPicked: false,
     pieces: ["bunny", "star"], piece: "bunny", name: "", playerId: "", adViews: {},
   };
+}
+
+/** Brings an older save up to date: numbers are on unless the player turned them off themselves. */
+export function upgradeSave(save) {
+  if (!save.numbersPicked) save.numbers = true;
+  return save;
+}
+
+/** The player's own choice for the "Rakamlar" switch; it is kept from then on. */
+export function setNumbers(save, on) {
+  save.numbers = on;
+  save.numbersPicked = true;
 }
 
 /** Levels cleared across both modes (stickers count both). */
