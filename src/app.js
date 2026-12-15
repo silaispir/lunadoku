@@ -3,8 +3,10 @@ import { BOXES, groups, peers } from "./sudoku.js";
 import {
   HINT_PACKS, LEVEL_COUNT, MAX_LIVES, STICKERS, STICKER_NAMES, WORLDS, buyHints, clearedCount, isUnlocked, levelPuzzle,
   choosePiece, newSave, ownsPiece, pieceUnlocked, recordWin, scoreOf, spendHint, stickersUnlocked, worldOf,
+  adViews, addAdView,
 } from "./levels.js";
-import { COIN, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
+import { adsAvailable, initAds, showRewarded } from "./ads.js";
+import { COIN, HERO, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, toDataURL } from "./sprites.js";
 import { play, setSound } from "./audio.js";
 import { R_LEVEL_COUNT, R_WORLDS, isRegionUnlocked, regionLevel, rWorldOf } from "./regions.js";
 
@@ -18,6 +20,7 @@ const IMG = {
   sym: SYMBOLS.map((s) => toDataURL(s, 6)),
   sticker: Object.fromEntries(Object.entries(STICKER_SPRITES).map(([k, s]) => [k, toDataURL(s, 6)])),
   coin: toDataURL(COIN, 4),
+  hero: toDataURL(HERO, 1),
 };
 IMG.heart = IMG.sym[2];
 IMG.star = IMG.sym[1];
@@ -40,7 +43,68 @@ function fitPixels(root = document) {
     img.style.width = img.style.height = `${size}px`;
   }
 }
-addEventListener("resize", () => fitPixels());
+addEventListener("resize", () => {
+  snapAll();
+  fitPixels();
+});
+
+// --- crisp boards: on phones the device pixel ratio is often 2.625 or 2.75, so a "1fr" grid puts
+// cells at fractional device pixels and nearest-neighbour scaling makes some sprite pixels wider
+// than others. Boards and the symbol pad are therefore sized in whole (even) device pixels and
+// nudged so they start exactly on a device pixel.
+const dpr = () => window.devicePixelRatio || 1;
+const evenFloor = (v) => Math.max(2, Math.floor(v / 2) * 2);
+
+/** Move `el` (with the CSS `translate` property) so the top-left corner of `probe` sits on a device pixel. */
+function alignToDevice(el, probe = el) {
+  if (!el || !probe || !el.isConnected) return;
+  const screen = el.closest(".screen, .modal") || document.body;
+  const run = () => {
+    el.style.translate = "";
+    const r = probe.getBoundingClientRect(), d = dpr();
+    const fx = r.left * d - Math.round(r.left * d), fy = r.top * d - Math.round(r.top * d);
+    if (Math.abs(fx) > 0.01 || Math.abs(fy) > 0.01) el.style.translate = `${-fx / d}px ${-fy / d}px`;
+  };
+  // measure once the screen's entrance animation (a transform) has finished
+  const anims = screen.getAnimations ? screen.getAnimations().filter((a) => a.playState === "running") : [];
+  if (anims.length) Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(run);
+  else requestAnimationFrame(run);
+}
+
+/** Size a board grid so every cell is the same even number of device pixels. */
+function snapBoard(board, n) {
+  const box = board.parentElement, wrap = box.parentElement, d = dpr();
+  const border = Math.max(2, Math.round(3 * d)) / d;
+  box.style.borderWidth = `${border}px`;
+  const gapDev = Math.max(1, Math.round(d));
+  const avail = Math.min(wrap.clientWidth - 8, 440) - 2 * border;
+  const cellDev = evenFloor((avail * d - gapDev * (n - 1)) / n);
+  const inner = (cellDev * n + gapDev * (n - 1)) / d;
+  box.style.width = box.style.height = `${inner + 2 * border}px`;
+  board.style.gridTemplateColumns = board.style.gridTemplateRows = `repeat(${n}, ${cellDev / d}px)`;
+  board.style.gap = `${gapDev / d}px`;
+  board.dataset.cell = cellDev;
+  alignToDevice(box, board);
+}
+
+/** Size the symbol pad's keys in even device pixels too. */
+function snapPad(pad, cols) {
+  const d = dpr(), gapDev = Math.round(10 * d);
+  const keyDev = evenFloor(((pad.clientWidth - 8) * d - gapDev * (cols - 1)) / cols);
+  pad.style.gridTemplateColumns = `repeat(${cols}, ${keyDev / d}px)`;
+  pad.style.gap = `${gapDev / d}px`;
+  pad.style.justifyContent = "center";
+  alignToDevice(pad, pad.firstElementChild);
+}
+
+function snapAll() {
+  if (G && !$("#game").hidden) {
+    snapBoard($("#board"), G.size);
+    snapPad($("#pad"), PAD_COLS[G.size]);
+    for (let i = 0; i < G.size * G.size; i++) if (!G.grid[i] && G.notes[i].size) renderCell(i);
+  }
+  if (R && !$("#rgame").hidden) snapBoard($("#rboard"), R.n);
+}
 
 /** Thick lines over a plain n x n grid, so all squares stay equal. edges: [[x1,y1,x2,y2]] in cell units. */
 function drawLines(svg, n, edges) {
@@ -105,7 +169,9 @@ function nextLevel() {
 
 // --- home
 function renderHome() {
-  $("#hero").src = IMG.sticker.moonbunny;
+  $("#hero").src = IMG.hero;
+  $("#hero").dataset.size = innerHeight < 800 ? 128 : 160; // keep the whole menu on short phones
+  fitPixels($("#home"));
   const cleared = clearedCount(save);
   const stars = Object.values(save.stars).reduce((a, b) => a + b, 0);
   $("#progress-text").textContent = cleared
@@ -225,6 +291,7 @@ function buildBoard() {
   for (let k = bc; k < n; k += bc) edges.push([k, 0, k, n]);
   for (let k = br; k < n; k += br) edges.push([0, k, n, k]);
   drawLines($("#board-lines"), n, edges);
+  snapBoard(board, n);
   for (let i = 0; i < n * n; i++) renderCell(i);
 }
 
@@ -238,9 +305,16 @@ function renderCell(i) {
     fitPixels(cell);
     cell.setAttribute("aria-label", SYMBOL_NAMES[v - 1]);
   } else if (G.notes[i].size) {
+    // notes sit on their own small grid of even device pixels so the tiny symbols stay crisp too
+    const d = dpr(), nc = G.size > 9 ? 4 : 3, cellDev = +$("#board").dataset.cell || 40;
+    const pitch = evenFloor((cellDev - 2 * Math.round(2 * d)) / nc);
+    const imgDev = pitch >= 12 ? Math.floor((pitch * 0.92) / 12) * 12 || 12 : pitch;
+    const off = Math.floor((cellDev - pitch * nc) / 2) / d;
     const marks = [...Array(G.size)].map((_, k) =>
-      G.notes[i].has(k + 1) ? (save.numbers ? `<span>${k + 1}</span>` : `<img src="${IMG.sym[k]}" alt="" />`) : "<span></span>");
-    cell.innerHTML = `<div class="notes" style="--nc:${G.size > 9 ? 4 : 3}">${marks.join("")}</div>`;
+      G.notes[i].has(k + 1)
+        ? (save.numbers ? `<span>${k + 1}</span>` : `<img src="${IMG.raw[k]}" style="width:${imgDev / d}px;height:${imgDev / d}px" alt="" />`)
+        : "<span></span>");
+    cell.innerHTML = `<div class="notes" style="--nc:${nc};inset:${off}px auto auto ${off}px;grid-template-columns:repeat(${nc},${pitch / d}px);grid-auto-rows:${pitch / d}px">${marks.join("")}</div>`;
     cell.setAttribute("aria-label", "notlar");
   } else {
     cell.innerHTML = "";
@@ -248,9 +322,10 @@ function renderCell(i) {
   }
 }
 
+const PAD_COLS = { 4: 4, 6: 6, 8: 4, 9: 5, 10: 5, 12: 6 };
 function buildPad() {
   const pad = $("#pad");
-  pad.style.setProperty("--cols", { 4: 4, 6: 6, 8: 4, 9: 5, 10: 5, 12: 6 }[G.size]);
+  pad.style.setProperty("--cols", PAD_COLS[G.size]);
   pad.innerHTML = "";
   for (let v = 1; v <= G.size; v++) {
     const b = document.createElement("button");
@@ -260,6 +335,7 @@ function buildPad() {
     b.innerHTML = `${symbolHTML(v, "")}<span class="left"></span>`;
     pad.appendChild(b);
   }
+  snapPad(pad, PAD_COLS[G.size]);
   fitPixels(pad);
   renderPad();
 }
@@ -312,7 +388,8 @@ function place(i, v, { hinted = false } = {}) {
     setTimeout(() => play("coin"), 120);
   }
   const cellEl = $(`#board .cell[data-i="${i}"]`);
-  burst(cellEl);
+  if (hinted || matchMedia("(prefers-reduced-motion: reduce)").matches) burst(cellEl);
+  else starBurst(cellEl, 5);
   const done = groups(G.size).filter((g) => g.cells.includes(i) && g.cells.every((c) => G.grid[c]));
   done.forEach((g) => g.cells.forEach((c, k) => setTimeout(() => animate(c, "glow"), k * 35)));
   if (done.length) floatText(cellEl, done.length > 1 ? `${done.length}x combo!` : { row: "Satır tamam!", col: "Sütun tamam!", box: "Kutu tamam!" }[done[0].kind]);
@@ -398,13 +475,28 @@ function openHintShop() {
   $("#hint-packs").innerHTML = HINT_PACKS.map((p) => `
     <div class="pack"><span class="pack-n">✦ ${p.hints} ipucu</span>
       <button class="btn big pack-buy" data-pack="${p.id}" ${save.coins < p.price ? "disabled" : ""}>
-        Satın al · <img class="coin-img" src="${IMG.coin}" alt="" />${p.price}</button></div>`).join("");
+        Satın al · <img class="coin-img" src="${IMG.coin}" alt="" />${p.price}</button></div>`).join("") +
+    (adsAvailable() ? `<div class="pack"><span class="pack-n">✦ 1 ipucu</span>
+      <button class="btn big ad-btn" id="hint-ad">▶ Reklam izle</button></div>` : "");
   $("#hint-left").textContent = save.hints || 0;
   updateCoins();
   $("#hintshop").hidden = false;
   play("tap");
 }
-$("#hint-packs").addEventListener("click", (e) => {
+$("#hint-packs").addEventListener("click", async (e) => {
+  const ad = e.target.closest("#hint-ad");
+  if (ad && !ad.disabled) {
+    ad.disabled = true;
+    if (await showRewarded()) {
+      save.hints = (save.hints || 0) + 1;
+      persist();
+      play("coin");
+      toast("+1 ipucu");
+      renderHints();
+    } else toast("Reklam tamamlanmadı");
+    openHintShop();
+    return;
+  }
   const b = e.target.closest("[data-pack]");
   if (!b || b.disabled) return;
   const pack = HINT_PACKS.find((p) => p.id === b.dataset.pack);
@@ -478,6 +570,24 @@ function celebrate(result, hasNext) {
     }, 350 + k * 320));
   countUp($("#win-coins"), result.coins, 1300);
   setTimeout(updateCoins, 1300);
+  const dbl = $("#win-double");
+  dbl.hidden = !adsAvailable();
+  dbl.disabled = false;
+  dbl.textContent = `▶ Reklam izle · coin x2`;
+  dbl.onclick = async () => {
+    dbl.disabled = true;
+    if (!(await showRewarded())) {
+      toast("Reklam tamamlanmadı");
+      dbl.disabled = false;
+      return;
+    }
+    save.coins += result.coins;
+    persist();
+    countUp($("#win-coins"), result.coins * 2, 700);
+    setTimeout(updateCoins, 700);
+    play("coin");
+    dbl.hidden = true;
+  };
   const st = $("#win-sticker");
   st.hidden = !result.newSticker;
   if (result.newSticker) {
@@ -497,7 +607,28 @@ function lose() {
   play("lose");
   $("#lose").hidden = false;
   $("#lose-img").src = IMG.sticker.cloudpal;
+  // one comeback per level: watch an ad, get a heart back and keep the board
+  const game = mode === "regions" ? R : G;
+  const btn = $("#lose-revive");
+  btn.hidden = !adsAvailable() || game.revived;
+  btn.disabled = false;
 }
+$("#lose-revive").addEventListener("click", async (e) => {
+  const game = mode === "regions" ? R : G;
+  e.currentTarget.disabled = true;
+  if (!(await showRewarded())) {
+    toast("Reklam tamamlanmadı");
+    e.currentTarget.disabled = false;
+    return;
+  }
+  game.revived = true;
+  game.lives = 1;
+  game.over = false;
+  $("#lose").hidden = true;
+  mode === "regions" ? renderRHearts() : renderHearts();
+  play("coin");
+  toast("+1 can, devam!");
+});
 $("#lose-retry").addEventListener("click", () => (mode === "regions" ? startRLevel(R.level) : startLevel(G.level)));
 
 function countUp(el, to, ms) {
@@ -545,7 +676,7 @@ function confetti() {
 // =====================================================================
 // Ay Bölgeleri: one moon bunny per row, column and region; no touching.
 // =====================================================================
-const REGION_COLORS = ["#ffa8cf", "#c6abff", "#a3e6c4", "#ffc9a3", "#a6d4ff", "#ffe58a", "#cdeea0", "#b8e0ff", "#dcc2ff", "#ffb8b0", "#9ee6dc"];
+const REGION_COLORS = ["#ffa8cf", "#c6abff", "#a3e6c4", "#ffc9a3", "#a6d4ff", "#ffe58a", "#cdeea0", "#b8e0ff", "#dcc2ff", "#ffb8b0", "#9ee6dc", "#f3b6f0"];
 let R = null;
 
 function nextRLevel() {
@@ -621,6 +752,7 @@ function buildRBoard() {
       if (r < n - 1 && regions[(r + 1) * n + c] !== g) edges.push([c, r + 1, c + 1, r + 1]);
     }
   drawLines($("#rboard-lines"), n, edges);
+  snapBoard(board, n);
 }
 
 function renderRCell(i) {
@@ -657,27 +789,39 @@ function openShop() {
 function renderShop() {
   const item = (p) => {
     const owned = ownsPiece(save, p), sel = save.piece === p.id, earned = pieceUnlocked(save, p);
-    const label = sel ? "Seçili" : owned ? "Seç" : !earned ? `🔒 ${p.unlock} bölüm` : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
-    const cls = [owned ? "" : "locked", earned ? "" : "sealed", sel ? "selected" : "", shopPending === p.id ? "pending" : ""].join(" ");
+    const label = sel ? "Seçili" : owned ? "Seç" : !earned ? `🔒 ${p.unlock} bölüm`
+      : p.ads ? `<span class="ad-tag">▶</span>${adViews(save, p)}/${p.ads}` : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
+    const cls = [owned ? "" : "locked", earned ? "" : "sealed", sel ? "selected" : "", shopPending === p.id ? "pending" : "",
+      p.ads ? "premium" : ""].join(" ");
     return `<button class="shop-item ${cls}" data-piece="${p.id}">
       <img src="${IMG.piece[p.id]}" data-px="16" data-size="48" alt="" /><span>${p.name}</span><span class="price">${label}</span></button>`;
   };
   const cleared = clearedCount(save);
   $("#shop-grid").innerHTML = `
-    <h4 class="shop-h">Bölüm ödülleri <small>${cleared} bölüm bitti</small></h4>
-    ${PIECES.filter((p) => !p.price).map(item).join("")}
+    <h4 class="shop-h">✦ Özel taşlar <small>reklam izleyerek aç</small></h4>
+    ${PIECES.filter((p) => p.ads).map(item).join("")}
     <h4 class="shop-h">Coin ile</h4>
-    ${PIECES.filter((p) => p.price).map(item).join("")}`;
+    ${PIECES.filter((p) => p.price).sort((a, b) => a.price - b.price).map(item).join("")}
+    <h4 class="shop-h">Bölüm ödülleri <small>${cleared} bölüm bitti</small></h4>
+    ${PIECES.filter((p) => !p.price && !p.ads).map(item).join("")}`;
   const bar = $("#buy-bar");
   bar.hidden = !shopPending;
   if (shopPending) {
     const p = pieceOf(shopPending), short = p.price - save.coins;
     $("#buy-img").src = IMG.piece[p.id];
     $("#buy-name").textContent = p.name;
-    $("#buy-price").textContent = p.price;
+    $("#buy-cost").innerHTML = p.ads
+      ? `▶ ${p.ads} reklam izle · ${adViews(save, p)}/${p.ads}`
+      : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price} coin`;
     const btn = $("#buy-confirm");
-    btn.disabled = short > 0;
-    btn.textContent = short > 0 ? `${short} coin daha gerekli` : "Satın al";
+    btn.classList.toggle("ad-btn", !!p.ads);
+    if (p.ads) {
+      btn.disabled = !adsAvailable();
+      btn.textContent = adsAvailable() ? "▶ Reklam izle" : "Reklam şu an yok";
+    } else {
+      btn.disabled = short > 0;
+      btn.textContent = short > 0 ? `${short} coin daha gerekli` : "Satın al";
+    }
   }
   updateCoins();
   fitPixels($("#shop .card"));
@@ -711,9 +855,30 @@ $("#shop-grid").addEventListener("click", (e) => {
   play("tap");
   afterPieceChange();
 });
-$("#buy-confirm").addEventListener("click", () => {
+$("#buy-confirm").addEventListener("click", async (e) => {
   if (!shopPending) return;
   const p = pieceOf(shopPending);
+  if (p.ads) {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const watched = await showRewarded();
+    if (!watched) {
+      toast("Reklam tamamlanmadı");
+      renderShop();
+      return;
+    }
+    const opened = addAdView(save, p);
+    persist();
+    play("coin");
+    if (opened) {
+      shopPending = null;
+      choosePiece(save, p);
+      toast(`${p.name} açıldı! ✦`);
+      confetti();
+    } else toast(`${adViews(save, p)}/${p.ads} · ${p.ads - adViews(save, p)} reklam kaldı`);
+    afterPieceChange();
+    return;
+  }
   if (choosePiece(save, p) !== "bought") {
     play("wrong");
     return;
@@ -750,6 +915,72 @@ function rAnimate(i, cls) {
   setTimeout(() => cell.classList.remove(cls), 700);
 }
 
+// --- the celebration for a correctly placed piece (double tap or single-tap mode)
+const PRAISE = ["Harika!", "Süper!", "Tam isabet!", "Bravo!", "Çok iyi!", "Mükemmel!", "Işıl ışıl!", "Ay gibi!"];
+function placedFX(i) {
+  const { n } = R, r = Math.floor(i / n), c = i % n;
+  const cell = $(`#rboard .rcell[data-i="${i}"]`);
+  if (!cell) return;
+  cell.classList.add("claimed");
+  rAnimate(i, "drop");
+  navigator.vibrate?.(18);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  pixelRing(cell);
+  starBurst(cell, 7);
+  // a wave runs out from the piece along its row, column and region
+  const g = R.regions[i];
+  for (let j = 0; j < n * n; j++) {
+    const y = Math.floor(j / n), x = j % n;
+    if (j === i || (y !== r && x !== c && R.regions[j] !== g)) continue;
+    const dist = Math.abs(y - r) + Math.abs(x - c);
+    setTimeout(() => rAnimate(j, "wave"), 60 + dist * 45);
+  }
+  const praise = R.streak > 1 ? `${PRAISE[(R.streak + i) % PRAISE.length]} x${R.streak}` : PRAISE[i % PRAISE.length];
+  setTimeout(() => floatText(cell, praise), 140);
+}
+
+/** A wrong piece shows up greyed out for a moment, shakes and fades away. */
+function wrongGhost(i) {
+  const cell = $(`#rboard .rcell[data-i="${i}"]`);
+  if (!cell) return;
+  const p = pieceOf(save.piece);
+  const img = document.createElement("img");
+  img.className = "piece ghost";
+  img.src = IMG.piece[p.id];
+  img.dataset.px = 16;
+  img.dataset.frac = 0.84;
+  img.alt = "";
+  cell.appendChild(img);
+  fitPixels(cell);
+  setTimeout(() => img.remove(), 650);
+}
+
+/** A square pixel ring that grows out of an element and fades. */
+function pixelRing(el) {
+  const r = el.getBoundingClientRect(), ring = document.createElement("i");
+  ring.className = "ring";
+  ring.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+  $("#fx").appendChild(ring);
+  setTimeout(() => ring.remove(), 600);
+}
+
+/** Little pixel stars that fly out of an element, spin and fall. */
+function starBurst(el, count = 6) {
+  const r = el.getBoundingClientRect(), layer = $("#fx");
+  const size = Math.round(Math.max(12, Math.min(22, r.width * 0.42)) / 12) * 12 || 12;
+  for (let k = 0; k < count; k++) {
+    const s = document.createElement("img");
+    const a = -Math.PI / 2 + ((k - (count - 1) / 2) / count) * Math.PI * 1.6, d = r.width * 0.9 + Math.random() * 18;
+    s.className = "fly-star";
+    s.src = k % 3 === 2 ? IMG.raw[2] : IMG.raw[1];
+    s.alt = "";
+    s.style.cssText = `left:${r.left + r.width / 2 - size / 2}px;top:${r.top + r.height / 2 - size / 2}px;width:${size}px;height:${size}px;` +
+      `--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--rot:${(Math.random() - 0.5) * 300}deg;--delay:${k * 18}ms`;
+    layer.appendChild(s);
+    setTimeout(() => s.remove(), 900);
+  }
+}
+
 function toggleX(i) {
   if (R.state[i] === "moon") return;
   R.state[i] = R.state[i] ? "" : "x";
@@ -763,7 +994,9 @@ function placeMoon(i, { hinted = false } = {}) {
   if (R.solution[r] !== c) {
     R.mistakes++;
     R.lives--;
+    R.streak = 0;
     renderRCell(i);
+    wrongGhost(i);
     rAnimate(i, "wrong");
     play("wrong");
     navigator.vibrate?.(80);
@@ -776,11 +1009,15 @@ function placeMoon(i, { hinted = false } = {}) {
   }
   R.state[i] = "moon";
   renderRCell(i);
-  rAnimate(i, hinted ? "hinted" : "pop");
-  burst($(`#rboard .rcell[data-i="${i}"]`));
   renderProgress();
-  const g = R.regions[i];
-  R.regions.forEach((v, j) => v === g && setTimeout(() => rAnimate(j, "glow"), 40));
+  if (hinted) {
+    $(`#rboard .rcell[data-i="${i}"]`).classList.add("claimed");
+    rAnimate(i, "hinted");
+    burst($(`#rboard .rcell[data-i="${i}"]`));
+  } else {
+    R.streak = (R.streak || 0) + 1;
+    placedFX(i);
+  }
   play("group");
   if (R.state.filter((s) => s === "moon").length === n) {
     R.over = true;
@@ -965,6 +1202,7 @@ function renderProgress() {
 }
 
 // --- boot
+initAds();
 buildSky();
 show("home");
 if ("serviceWorker" in navigator && location.protocol !== "file:") {

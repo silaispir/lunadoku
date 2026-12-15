@@ -21,7 +21,7 @@
     <!-- HOME -->
     <section class="screen" id="home">
       <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
-      <img class="hero" id="hero" alt="" />
+      <div class="hero-wrap"><img class="hero" id="hero" data-px="32" data-size="160" alt="" /></div>
       <h1 class="logo">Lunadoku</h1>
       <p class="tagline">ay ışığında bir bulmaca ✦</p>
       <div class="menu stagger">
@@ -160,6 +160,7 @@
         <img alt="" id="win-sticker-img" />
         <strong id="win-sticker-name"></strong>
       </div>
+      <button class="btn big ad-btn" id="win-double" hidden>▶ Reklam izle · coin x2</button>
       <button class="btn big" id="win-next">Sonraki bölüm</button>
       <button class="btn ghost" data-go="map">Bölümler</button>
     </div>
@@ -169,6 +170,7 @@
       <h3>Kalpler bitti</h3>
       <img alt="" id="lose-img" class="lose-img" />
       <p>Bir daha dene, bu sefer olacak!</p>
+      <button class="btn big ad-btn" id="lose-revive" hidden>▶ Reklam izle · +1 can</button>
       <button class="btn big" id="lose-retry">Tekrar dene</button>
       <button class="btn ghost" data-go="map">Bölümler</button>
     </div>
@@ -176,12 +178,12 @@
   <div class="modal" id="shop" hidden>
     <div class="card shop-card">
       <h3>Taş Dükkânı</h3>
-      <p class="hint-text">Çift dokununca konacak taşı seç. Bazıları bölüm bitirdikçe, bazıları coin ile açılır.</p>
+      <p class="hint-text">Çift dokununca konacak taşı seç. Özel taşlar reklamla, diğerleri coin ile ya da bölüm bitirdikçe açılır.</p>
       <div class="coins pill"><img class="coin-img" alt="" /><span data-coins>0</span></div>
       <div class="shop-grid" id="shop-grid"></div>
       <div class="buy-bar" id="buy-bar" hidden>
         <img id="buy-img" data-px="16" data-size="40" alt="" />
-        <div class="buy-info"><strong id="buy-name"></strong><span><img class="coin-img" alt="" /><span id="buy-price"></span> coin</span></div>
+        <div class="buy-info"><strong id="buy-name"></strong><span id="buy-cost"></span></div>
         <div class="buy-actions">
           <button class="btn big" id="buy-confirm">Satın al</button>
           <button class="btn ghost" id="buy-cancel">Vazgeç</button>

@@ -1,4 +1,4 @@
-// Generates src/regions-data.js: 100 Ay Bölgeleri levels that grow from 5x5 to 11x11 and get
+// Generates src/regions-data.js: 200 Ay Bölgeleri levels that grow from 5x5 to 12x12 and get
 // harder within each size. Run with: node tools/gen-regions.mjs
 // For each size it makes many unique-solution candidates, sorts them by search effort and
 // picks evenly spaced ones from easy to hard, so difficulty rises level by level.
@@ -9,14 +9,15 @@ writeFileSync(new URL("../src/regions-data.js", import.meta.url), "export const 
 const { makeRegionPuzzle, makeBigRegionPuzzle, searchEffort } = await import("../src/regions.js");
 
 const PLAN = [
-  { n: 5, levels: 6, candidates: 30 },
-  { n: 6, levels: 10, candidates: 40 },
-  { n: 7, levels: 12, candidates: 45 },
-  { n: 8, levels: 14, candidates: 50 },
-  { n: 9, levels: 18, candidates: 60 },
-  // big boards use the repairing generator; the plan above is unchanged so levels 1-60 stay the same
-  { n: 10, levels: 20, candidates: 50, big: true },
-  { n: 11, levels: 20, candidates: 44, big: true },
+  { n: 5, levels: 10, candidates: 40 },
+  { n: 6, levels: 16, candidates: 50 },
+  { n: 7, levels: 22, candidates: 60 },
+  { n: 8, levels: 26, candidates: 70 },
+  { n: 9, levels: 30, candidates: 80 },
+  // big boards use the repairing generator
+  { n: 10, levels: 32, candidates: 60, big: true },
+  { n: 11, levels: 32, candidates: 56, big: true },
+  { n: 12, levels: 32, candidates: 52, big: true },
 ];
 
 const out = [];

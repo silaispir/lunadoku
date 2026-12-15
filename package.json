@@ -1,12 +1,22 @@
 {
   "name": "lunadoku",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A pink pixel-art sudoku puzzle game with levels and rewards",
   "type": "module",
   "private": true,
   "scripts": {
     "test": "node --test",
-    "start": "python -m http.server 5173"
+    "start": "python -m http.server 5173",
+    "build:www": "node tools/build-www.mjs",
+    "android": "node tools/build-www.mjs && npx cap sync android && npx cap open android"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor-community/admob": "^6.0.0",
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/core": "^6.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  }
 }

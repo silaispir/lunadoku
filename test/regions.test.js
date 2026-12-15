@@ -15,7 +15,7 @@ test("every Ay Bölgeleri level is valid and has exactly one solution", () => {
 });
 
 test("regions are connected", () => {
-  for (const l of [1, 15, 30, 60, 61, 80, 81, 100]) {
+  for (const l of [1, 15, 30, 60, 75, 100, 106, 137, 169, 200]) {
     const { n, regions } = regionLevel(l);
     for (let g = 0; g < n; g++) {
       const cells = regions.map((v, i) => (v === g ? i : -1)).filter((i) => i >= 0);
@@ -36,13 +36,13 @@ test("blockedBy covers row, column, region and neighbours", () => {
   assert.ok(b.has(10) && b.has(2) && b.has(6) && b.has(18) && !b.has(12) && !b.has(0));
 });
 
-test("boards grow from 5x5 to 11x11 and get harder within each size", async () => {
+test("boards grow from 5x5 to 12x12 and get harder within each size", async () => {
   const { R_WORLDS, searchEffort } = await import("../src/regions.js");
   const sizes = [...Array(R_LEVEL_COUNT)].map((_, i) => regionLevel(i + 1).n);
-  assert.deepEqual([sizes[0], sizes[sizes.length - 1]], [5, 11]);
-  assert.equal(R_LEVEL_COUNT, 100);
+  assert.deepEqual([sizes[0], sizes[sizes.length - 1]], [5, 12]);
+  assert.equal(R_LEVEL_COUNT, 200);
   for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] >= sizes[i - 1], `size drops at level ${i + 1}`);
-  assert.deepEqual(R_WORLDS.map((w) => w.size), [5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(R_WORLDS.map((w) => w.size), [5, 6, 7, 8, 9, 10, 11, 12]);
   for (const w of R_WORLDS) {
     const eff = [];
     for (let l = w.from; l <= w.to; l++) {

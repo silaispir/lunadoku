@@ -1,101 +1,54 @@
-"""Draws the Lunadoku app icon as 32x32 pixel art and saves it at whole-number scales.
+"""Draws the Lunadoku app icons from the same 32x32 hero sprite the home screen shows.
 
-Run with: python tools/make-icon.py   (needs Pillow)
-Writes icons/icon-192.png, icons/icon-512.png, icons/apple-touch-icon.png and icons/favicon-32.png.
-The art stays inside the middle 80% so it also works as a maskable (rounded) icon.
+Run with: python tools/make-icon.py   (needs Pillow and Node)
+Writes icons/icon-192.png, icons/icon-512.png, icons/apple-touch-icon.png, icons/favicon-32.png and
+icons/play-store-512.png. The art stays inside the middle 80% so it also works as a maskable icon.
 """
-from math import hypot
+import json
+import subprocess
 from pathlib import Path
 from PIL import Image
 
-N = 32
-C = {
-    "o": (92, 64, 158), "w": (255, 255, 255), "y": (255, 224, 138), "Y": (242, 184, 75),
-    "p": (255, 156, 200), "P": (232, 111, 168), "l": (205, 176, 255), "c": (255, 244, 220),
-}
-
-px = [[None] * N for _ in range(N)]
-
-
-def inside(x, y, cx, cy, r):
-    return hypot(x + 0.5 - cx, y + 0.5 - cy) <= r
+ROOT = Path(__file__).resolve().parent.parent
+JS = """
+const m = await import(new URL('src/sprites.js', 'file:///' + process.argv[1].replace(/\\\\/g, '/') + '/').href);
+process.stdout.write(JSON.stringify({ pal: m.PAL, hero: m.HERO }));
+"""
+data = json.loads(subprocess.run(["node", "--input-type=module", "-e", JS, str(ROOT)],
+                                 capture_output=True, text=True, check=True, encoding="utf-8").stdout)
+pal, hero = data["pal"], data["hero"]
+rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
 
-# --- crescent moon
-for y in range(N):
-    for x in range(N):
-        if inside(x, y, 14.5, 16.5, 10.2) and not inside(x, y, 20.2, 12.4, 8.6):
-            shade = (x + 0.5 - 14.5) + (y + 0.5 - 16.5) > 7
-            px[y][x] = "Y" if shade else "y"
-# craters
-for (cx, cy, r) in [(8.4, 18, 1.6), (12.4, 23.6, 1.3)]:
-    for y in range(N):
-        for x in range(N):
-            if px[y][x] == "y" and inside(x, y, cx, cy, r):
-                px[y][x] = "Y"
-
-# --- bunny resting in the moon's curve (hand-placed rows, '.' = leave as is)
-BUNNY = [
-    "..owo.owo..",
-    "..opo.opo..",
-    "..opo.opo..",
-    "..owo.owo..",
-    ".owwwwwwwo.",
-    "owwwwwwwwwo",
-    "owwowwwowwo",
-    "opwwwowwwpo",
-    "owwwwwwwwwo",
-    ".owwwwwwwo.",
-    "..ooooooo..",
-]
-ox, oy = 15, 10
-for j, row in enumerate(BUNNY):
-    for i, k in enumerate(row):
-        if k != ".":
-            px[oy + j][ox + i] = k
-
-# --- outline everything drawn so far (4-neighbour), like the in-game sprites
-filled = [r[:] for r in px]
-for y in range(N):
-    for x in range(N):
-        if filled[y][x]:
-            continue
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nx, ny = x + dx, y + dy
-            if 0 <= nx < N and 0 <= ny < N and filled[ny][nx] and filled[ny][nx] != "o":
-                px[y][x] = "o"
-                break
-
-# moon highlight
-for (x, y) in [(7, 11), (6, 12), (6, 13)]:
-    if px[y][x] in ("y", "Y"):
-        px[y][x] = "w"
-
-# --- sparkles (plus shapes) and tiny stars
-for (x, y, big) in [(25, 6, True), (6, 6, False), (27, 22, False), (22, 27, True)]:
-    pts = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] + ([(2, 0), (-2, 0), (0, 2), (0, -2)] if big else [])
-    for dx, dy in pts:
-        if px[y + dy][x + dx] is None:
-            px[y + dy][x + dx] = "w" if (dx, dy) == (0, 0) or not big else "c"
+def art(scale):
+    img = Image.new("RGBA", (hero["w"] * scale, hero["h"] * scale), (0, 0, 0, 0))
+    for i, k in enumerate(hero["px"]):
+        if k:
+            x, y = i % hero["w"], i // hero["w"]
+            img.paste(rgb(pal[k]) + (255,), (x * scale, y * scale, (x + 1) * scale, (y + 1) * scale))
+    return img
 
 
-def background(x, y):
-    # eight flat bands from night lilac at the top to dawn pink at the bottom
-    t = min(7, y // 4) / 7
-    top, bottom = (126, 94, 200), (255, 196, 222)
-    return tuple(round(a + (b - a) * t) for a, b in zip(top, bottom))
+def background(size):
+    # soft pink-to-lilac sky, like the game
+    top, bottom = (255, 198, 224), (233, 214, 255)
+    bg = Image.new("RGBA", (size, size))
+    for y in range(size):
+        t = y / max(1, size - 1)
+        bg.paste(tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)) + (255,), (0, y, size, y + 1))
+    return bg
 
 
-img = Image.new("RGB", (N, N))
-for y in range(N):
-    for x in range(N):
-        k = px[y][x]
-        img.putpixel((x, y), C[k] if k else background(x, y))
+def icon(size, scale, path, bg=True):
+    out = background(size) if bg else Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    a = art(scale)
+    out.alpha_composite(a, ((size - a.width) // 2, (size - a.height) // 2))
+    out.save(ROOT / "icons" / path)
 
-out = Path(__file__).resolve().parent.parent / "icons"
-for size, name in [(512, "icon-512.png"), (192, "icon-192.png"), (180, "apple-touch-icon.png"), (32, "favicon-32.png")]:
-    # nearest-neighbour keeps every pixel square; 192 and 180 are not multiples of 32, so draw at the
-    # nearest larger multiple first and then shrink with nearest too (only edge rows repeat)
-    big = img.resize((N * -(-size // N), N * -(-size // N)), Image.NEAREST)
-    big.resize((size, size), Image.NEAREST).save(out / name)
-print("icons written to", out)
+
+icon(512, 12, "icon-512.png")
+icon(512, 12, "play-store-512.png")
+icon(192, 4, "icon-192.png")
+icon(180, 4, "apple-touch-icon.png")
+icon(32, 1, "favicon-32.png", bg=False)
+print("icons written")

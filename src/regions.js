@@ -2,8 +2,8 @@
 // not even diagonally. Pure logic, no DOM. A board is { n, regions: number[n*n], solution: number[n] }
 // where solution[r] is the column of the piece in row r.
 //
-// The 100 levels are generated ahead of time by tools/gen-regions.mjs into regions-data.js:
-// boards grow from 5x5 to 11x11 and, within each size, get harder (see searchEffort).
+// The 200 levels are generated ahead of time by tools/gen-regions.mjs into regions-data.js:
+// boards grow from 5x5 to 12x12 and, within each size, get harder (see searchEffort).
 import { rng, shuffle } from "./sudoku.js";
 import { R_LEVELS } from "./regions-data.js";
 
@@ -16,6 +16,7 @@ export const R_WORLDS = [
   { name: "Yıldız Kalesi", size: 9 },
   { name: "Nebula Bahçesi", size: 10 },
   { name: "Gökada Sarayı", size: 11 },
+  { name: "Süpernova Tacı", size: 12 },
 ].map((w) => {
   const levels = R_LEVELS.map((l, i) => (l.n === w.size ? i + 1 : 0)).filter(Boolean);
   return { ...w, from: Math.min(...levels), to: Math.max(...levels) };

@@ -90,7 +90,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 /* --- home */
 #home { align-items: center; justify-content: center; text-align: center; position: relative; }
 #home > .coins { position: absolute; top: 4px; right: 4px; }
-.hero { width: 128px; height: 128px; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 6px 0 #e86fa833); }
+.hero-wrap { padding: 4px 0 8px; display: flex; align-items: center; justify-content: center; animation: hero-float 1.6s steps(4, jump-none) infinite alternate; }
+.hero { width: 160px; height: 160px; filter: drop-shadow(0 8px 0 #e86fa833); }
 .logo {
   font-size: clamp(44px, 13vw, 64px); color: #fff; letter-spacing: 2px;
   text-shadow: 3px 0 var(--ink), -3px 0 var(--ink), 0 3px var(--ink), 0 -3px var(--ink), 4px 6px 0 var(--pink-deep);
@@ -135,8 +136,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   animation: shimmer 2.2s linear infinite; pointer-events: none;
 }
 .cell.sparkle::after { content: "✦"; position: absolute; top: 1px; right: 3px; font-size: 11px; color: var(--gold); text-shadow: 1px 1px 0 var(--ink); }
-.cell .notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(var(--nc, 3), 1fr); }
-.cell .notes img { width: 100%; height: 100%; opacity: .75; }
+.cell .notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(var(--nc, 3), 1fr); place-items: center; }
+.cell .notes img { opacity: .8; image-rendering: pixelated; }
 .cell .notes span { font-size: calc(90px / var(--n)); display: flex; align-items: center; justify-content: center; color: var(--ink-soft); }
 .cell.pop img.sym, .cell.pop .num { animation: pop .32s cubic-bezier(.3, 1.6, .5, 1); }
 .cell.wrong { animation: shake .4s; background: #ff8fa8 !important; }
@@ -201,6 +202,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 /* --- animations */
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes float { 50% { transform: translateY(-10px); } }
+@keyframes hero-float { to { transform: translateY(-6px); } }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 @keyframes pop { 0% { transform: scale(.2); } 100% { transform: scale(1); } }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
@@ -406,3 +408,68 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .who { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pts { font-weight: 700; font-size: 18px; }
 .skeleton span { height: 14px; background: linear-gradient(90deg, #f3e6f7 25%, #fff 50%, #f3e6f7 75%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
+
+/* =====================================================================
+   Correct piece: drop with squash and stretch, pixel ring, flying stars, wave
+   ===================================================================== */
+.rcell.claimed { box-shadow: inset 0 0 0 2px #ffffffb0; }
+.rcell.claimed::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(135deg, #ffffff38 0 3px, transparent 3px 7px);
+}
+.rcell.drop img.piece { animation: piece-drop .62s cubic-bezier(.25, .9, .35, 1) both; transform-origin: 50% 90%; }
+@keyframes piece-drop {
+  0% { transform: translateY(-70%) scale(.55, 1.35); opacity: 0; }
+  40% { transform: translateY(0) scale(1.28, .72); opacity: 1; }
+  58% { transform: translateY(-12%) scale(.9, 1.12); }
+  76% { transform: translateY(0) scale(1.08, .93); }
+  100% { transform: none; }
+}
+.rcell.drop { animation: cell-flash .5s ease-out; }
+@keyframes cell-flash { 0%, 20% { filter: brightness(1.35) saturate(1.2); } }
+.rcell.wave { animation: wave .45s ease-out; }
+@keyframes wave { 0% { filter: brightness(1); } 35% { filter: brightness(1.22); transform: scale(.9); } 100% { filter: none; transform: none; } }
+.rcell img.ghost { position: absolute; filter: grayscale(.7) sepia(.4) hue-rotate(-30deg) opacity(.85); animation: ghost .62s ease-in forwards; }
+@keyframes ghost { 0% { transform: scale(1.15); } 15% { transform: translateX(-12%) rotate(-8deg); } 30% { transform: translateX(12%) rotate(8deg); } 45% { transform: translateX(-8%); } 60% { transform: none; opacity: 1; } 100% { transform: scale(.4) translateY(30%); opacity: 0; } }
+.ring {
+  position: absolute; pointer-events: none; border: 3px solid #fff;
+  box-shadow: 0 0 0 3px var(--pink), inset 0 0 0 3px var(--gold);
+  animation: ring .55s steps(6) forwards;
+}
+@keyframes ring { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
+.fly-star {
+  position: absolute; image-rendering: pixelated; pointer-events: none; opacity: 0;
+  animation: fly-star .85s cubic-bezier(.15, .7, .4, 1) var(--delay, 0ms) forwards;
+}
+@keyframes fly-star {
+  0% { opacity: 1; transform: translate(0, 0) scale(.4) rotate(0); }
+  55% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--rot)); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 26px)) scale(.6) rotate(var(--rot)); }
+}
+
+/* =====================================================================
+   Premium (ad) pieces, ad buttons and the test ad stand-in
+   ===================================================================== */
+.shop-item.premium { background: linear-gradient(160deg, #fff6d6, #ffe3f1 60%, #e9ddff); position: relative; overflow: hidden; }
+.shop-item.premium::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, #ffffffb0 50%, transparent 65%) -150% 0 / 250% 100% no-repeat;
+  animation: sweep 3.6s ease-in-out infinite;
+}
+.shop-item.premium.locked img { filter: none; opacity: .9; }
+.shop-item.premium.selected { background: var(--pink); }
+.ad-tag { background: var(--pink-deep); color: #fff; font-size: 10px; padding: 0 4px; margin-right: 2px; line-height: 14px; }
+.btn.ad-btn { background: linear-gradient(180deg, #ffd36b, #ffb84d); color: var(--ink); text-shadow: 1px 1px 0 #fff6; font-size: 20px; }
+.btn.ad-btn:disabled { background: #e4dcef; color: #9a8cb8; }
+.ad-standin { position: fixed; inset: 0; z-index: 60; background: #2b2147ee; display: flex; align-items: center; justify-content: center; padding: 24px; animation: fade-in .2s; }
+.ad-box { background: var(--cream); width: min(320px, 100%); padding: 22px; text-align: center; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 -3px 0 var(--ink), 0 3px 0 var(--ink), -3px 0 0 var(--ink), 3px 0 0 var(--ink); }
+.ad-box small { color: var(--pink-deep); font-weight: 700; letter-spacing: 2px; }
+.ad-box b { font-size: 34px; }
+.ad-box p { color: var(--ink-soft); font-size: 15px; }
+.ad-bar { height: 12px; background: #fff; box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink); }
+.ad-bar i { display: block; height: 100%; width: 0; background: var(--gold); }
+.ad-left { font-weight: 700; }
+
+/* the confirm bar stays in view while the long piece list scrolls */
+.shop-card .buy-bar { position: sticky; bottom: -22px; z-index: 3; margin: 0 -4px; }

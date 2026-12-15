@@ -1,0 +1,13 @@
+{
+  "appId": "app.lunadoku.game",
+  "appName": "Lunadoku",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#ffd9ea"
+  },
+  "plugins": {
+    "AdMob": {
+      "appIdAndroid": "ca-app-pub-3940256099942544~3347511713"
+    }
+  }
+}

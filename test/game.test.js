@@ -87,8 +87,8 @@ test("hints come from a stock and are bought with coins when it runs out", () =>
   assert.equal(spendHint(s), true);
 });
 
-test("90 sudoku levels", () => {
-  assert.equal(LEVEL_COUNT, 90);
+test("180 sudoku levels", () => {
+  assert.equal(LEVEL_COUNT, 180);
 });
 
 test("there is a symbol and a name for every value on the biggest board", async () => {
@@ -100,7 +100,7 @@ test("there is a symbol and a name for every value on the biggest board", async 
 test("gift pieces keep coming all the way to the last level", async () => {
   const { R_LEVEL_COUNT } = await import("../src/regions.js");
   const gifts = PIECES.filter((p) => p.unlock).map((p) => p.unlock);
-  assert.ok(gifts.length >= 18, "many gift pieces");
+  assert.ok(gifts.length >= 28, "many gift pieces");
   for (let i = 1; i < gifts.length; i++) assert.ok(gifts[i] > gifts[i - 1], "gifts listed in unlock order");
   assert.ok(Math.max(...gifts) <= LEVEL_COUNT + R_LEVEL_COUNT, "every gift can be earned");
   const prices = PIECES.filter((p) => p.price).map((p) => p.price);
@@ -121,7 +121,7 @@ test("score: stars weighted by board size, capped by MAX_SCORE", async () => {
 
 test("some pieces unlock by clearing levels, not with coins", () => {
   const lvl = PIECES.filter((p) => p.unlock);
-  assert.ok(lvl.length >= 5 && PIECES.length >= 35);
+  assert.ok(lvl.length >= 5 && PIECES.length >= 60);
   const moon = PIECES.find((p) => p.id === "moon");
   const s = newSave();
   s.coins = 999;
@@ -150,4 +150,23 @@ test("pieces: free ones select, paid ones cost coins once", async () => {
   assert.deepEqual([s.coins, s.piece], [5, "heart"]);
   assert.equal(choosePiece(s, heart), "selected");
   assert.equal(s.coins, 5);
+});
+
+test("premium pieces open after watching their rewarded ads, never with coins", async () => {
+  const { addAdView, adViews } = await import("../src/levels.js");
+  const ads = PIECES.filter((p) => p.ads);
+  assert.ok(ads.length >= 6, "several premium pieces");
+  const two = ads.find((p) => p.ads === 2);
+  const s = newSave();
+  s.coins = 9999;
+  assert.equal(ownsPiece(s, two), false);
+  assert.equal(choosePiece(s, two), "ads");
+  assert.equal(s.coins, 9999);
+  assert.equal(addAdView(s, two), false);
+  assert.equal(adViews(s, two), 1);
+  assert.equal(addAdView(s, two), true);
+  assert.equal(ownsPiece(s, two), true);
+  assert.equal(addAdView(s, two), false, "no extra views once open");
+  assert.equal(choosePiece(s, two), "selected");
+  assert.equal(s.coins, 9999);
 });

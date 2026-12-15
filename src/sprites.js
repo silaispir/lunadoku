@@ -18,6 +18,11 @@ export const PAL = {
   r: "#ff6f8e",
   k: "#c98a6b",
   K: "#9a6248",
+  n: "#3f3866", // night navy
+  a: "#ffb46b", // apricot
+  A: "#ef8c45",
+  t: "#8fe3d6", // teal
+  T: "#4fbfae",
 };
 
 const inCircle = (x, y, cx, cy, r) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
@@ -209,6 +214,48 @@ export const STICKER_SPRITES = {
     return null;
   }),
 };
+
+/** Paint every filled pixel of `top` over `base` (both the same size); outlines come with the layer. */
+export function layer(base, ...tops) {
+  const px = base.px.slice();
+  for (const top of tops) top.px.forEach((k, i) => k && (px[i] = k));
+  return { w: base.w, h: base.h, px };
+}
+
+// --- home screen hero (32x32): a sleepy crescent moon cradling a moon bunny that hugs a star.
+// Moon and bunny are drawn as separate layers, so each keeps its own outline where they meet.
+const H = 32;
+const HERO_MOON = make(H, H, (x, y) => {
+  if (!inCircle(x, y, 14, 17.5, 12.6) || inCircle(x, y, 20.5, 12.5, 10.6)) return null;
+  // sleepy face on the thick part of the crescent
+  if (y > 15 && y < 16 && x > 4 && x < 7.4) return "o";
+  if (inEllipse(x, y, 6.6, 18.4, 1.4, 0.7)) return "p";
+  // craters and a soft shadow along the outer bottom edge
+  if (inCircle(x, y, 9.6, 25.2, 1.6) || inCircle(x, y, 14.6, 27.4, 0.9) || inCircle(x, y, 4.4, 22.4, 0.8)) return "Y";
+  return Math.hypot(x - 14, y - 17.5) > 10.6 && y > 18 ? "Y" : "y";
+});
+const HERO_BUNNY = make(H, H, (x, y) => {
+  // ears with pink insides
+  for (const ex of [18, 23]) {
+    if (inEllipse(x, y, ex, 5.4, 1.7, 4.4)) return inEllipse(x, y, ex, 5.8, 0.6, 3) ? "p" : "w";
+  }
+  // star hugged in the paws
+  if (inPolygon(x, y, starPts(20.5, 20.4, 3.4, 1.5))) return "y";
+  // head
+  if (inCircle(x, y, 20.5, 12.6, 4.6)) {
+    if ((Math.floor(x) === 18 || Math.floor(x) === 22) && Math.floor(y) === 12) return "o"; // closed eyes
+    if (Math.floor(x) === 20 && Math.floor(y) === 14) return "P"; // nose
+    if (inEllipse(x, y, 16.9, 14.3, 0.9, 0.6) || inEllipse(x, y, 24.1, 14.3, 0.9, 0.6)) return "p";
+    return "w";
+  }
+  // body sitting in the crescent
+  if (inEllipse(x, y, 20.5, 20.2, 5.4, 4.4)) return "w";
+  return null;
+}, { shine: false });
+const sparkle = (cx, cy, r) => make(H, H, (x, y) =>
+  (Math.abs(x - cx) < 0.6 && Math.abs(y - cy) < r) || (Math.abs(y - cy) < 0.6 && Math.abs(x - cx) < r) ? "w" : null,
+  { shine: false });
+export const HERO = layer(HERO_MOON, HERO_BUNNY, sparkle(28.6, 9.6, 2.4), sparkle(4.6, 4.6, 1.6), sparkle(29.4, 27.6, 1.6));
 
 /** Render to a data URL at `scale` pixels per sprite pixel (browser only). */
 export function toDataURL(sprite, scale = 4, palette = PAL) {
@@ -517,6 +564,235 @@ const DUCK = make(M, M, (x, y) => {
   return null;
 });
 
+
+// --- 2026 batch: more shop pieces, more level gifts and premium pieces that open by watching ads
+/** Copy a sprite with some palette keys swapped. */
+export function recolor(sprite, map) {
+  return { w: sprite.w, h: sprite.h, px: sprite.px.map((k) => (k && map[k]) || k) };
+}
+const fl = Math.floor;
+
+const DONUT = make(M, M, (x, y) => {
+  const d = Math.hypot(x - 8, y - 8.4);
+  if (d > 6.9 || d < 2.3) return null;
+  if (d < 6.2 && d > 2.7 && y < 9.4 + Math.sin(x * 1.5) * 1.1) {
+    const h = (fl(x) * 7 + fl(y) * 5) % 9;
+    return h === 0 ? "b" : h === 4 ? "y" : h === 7 && y < 7 ? "w" : "p";
+  }
+  return y > 11 ? "K" : "k";
+});
+const MACARON = make(M, M, (x, y) => {
+  if (inEllipse(x, y, 8, 6, 6.4, 3.2) && y < 7.6) return y < 4.4 && x < 7 ? "w" : "p";
+  if (y >= 7.6 && y < 9.6 && x > 2.2 && x < 13.8) return fl(x) % 3 === 0 ? "c" : "w";
+  if (inEllipse(x, y, 8, 10.4, 6.4, 3) && y >= 9.6) return y > 11.6 ? "P" : "p";
+  return null;
+});
+const WATERMELON = make(M, M, (x, y) => {
+  if (y < 5) return null;
+  const d = Math.hypot(x - 8, y - 4.6);
+  if (d > 7.3) return null;
+  if (d > 6.3) return "G";
+  if (d > 5.5) return "g";
+  if ([[5, 7.4], [8, 9.4], [11, 7.4], [6.6, 10], [9.6, 6.6]].some(([a, b]) => inEllipse(x, y, a, b, 0.5, 0.7))) return "n";
+  return "r";
+}, { shine: false });
+const PINEAPPLE = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[8, 0.6], [9.6, 6], [6.4, 6]])) return "G";
+  if (inPolygon(x, y, [[3.6, 2], [7.6, 6.4], [5.6, 6.6]]) || inPolygon(x, y, [[12.4, 2], [10.4, 6.6], [8.4, 6.4]])) return "g";
+  if (inEllipse(x, y, 8, 10.6, 4.6, 4.8)) return (fl(x) + fl(y)) % 3 === 0 || (fl(x) - fl(y) + 30) % 3 === 0 ? "Y" : "y";
+  return null;
+});
+const AVOCADO = make(M, M, (x, y) => {
+  const rx = 3.4 + Math.max(0, y - 3) * 0.32;
+  if (!inEllipse(x, y, 8, 8.8, Math.min(rx, 5.8), 6.6)) return null;
+  if (!inEllipse(x, y, 8, 9.2, Math.min(rx, 5.8) - 1.2, 5.4)) return "G";
+  if (inCircle(x, y, 8, 10.6, 2.5)) {
+    if (inCircle(x, y, 7, 10.2, 0.5) || inCircle(x, y, 9, 10.2, 0.5)) return "o";
+    return inEllipse(x, y, 8, 11.6, 0.8, 0.5) ? "p" : "k";
+  }
+  return "g";
+});
+const CACTUS = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[3.6, 11], [12.4, 11], [11.4, 15.4], [4.6, 15.4]])) return y < 12.4 ? "P" : "p";
+  if (inCircle(x, y, 8, 2.6, 1.3)) return "p";
+  const body = (x > 5.8 && x < 10.2 && y > 4.6 && y < 11) || inCircle(x, y, 8, 4.8, 2.2);
+  const arms = (x > 2.6 && x < 4.8 && y > 5.6 && y < 9.6) || (x > 2.6 && x < 6 && y > 8 && y < 9.6) ||
+    (x > 11.2 && x < 13.4 && y > 4 && y < 8.4) || (x > 10 && x < 13.4 && y > 7 && y < 8.4);
+  if (body || arms) return Math.abs(x - 8) < 0.5 || Math.abs(x - 3.7) < 0.5 || Math.abs(x - 12.3) < 0.5 ? "G" : "g";
+  return null;
+});
+const LADYBUG = make(M, M, (x, y) => {
+  if (line(x, y, 6.6, 3.6, 5, 1, 0.45) || line(x, y, 9.4, 3.6, 11, 1, 0.45)) return "n";
+  if (inCircle(x, y, 8, 5, 2.8) && y < 6.6) return inCircle(x, y, 7, 4.6, 0.5) || inCircle(x, y, 9, 4.6, 0.5) ? "w" : "n";
+  if (!inCircle(x, y, 8, 9.8, 5.6)) return null;
+  if (Math.abs(x - 8) < 0.5 && y > 6) return "n";
+  if ([[5.4, 8.4], [10.6, 8.4], [5.8, 12], [10.2, 12]].some(([a, b]) => inCircle(x, y, a, b, 1))) return "n";
+  return "r";
+});
+const BEE = make(M, M, (x, y) => {
+  if (inEllipse(x, y, 6.4, 4.2, 2, 2.6) || inEllipse(x, y, 10, 4, 2, 2.6)) return inCircle(x, y, 6, 3.6, 0.6) ? "w" : "b";
+  if (inPolygon(x, y, [[1, 9.6], [3.6, 8.4], [3.6, 10.8]])) return "n";
+  if (!inEllipse(x, y, 8.4, 9.6, 5.4, 4)) return null;
+  if (inCircle(x, y, 11.4, 8.8, 0.6)) return "o";
+  if (inEllipse(x, y, 12.2, 10.6, 0.7, 0.5)) return "p";
+  return (x > 5.2 && x < 6.8) || (x > 8.2 && x < 9.8) ? "n" : "y";
+});
+const CHICK = make(M, M, (x, y) => {
+  if (inCircle(x, y, 7.4, 2.6, 1) || inCircle(x, y, 8.8, 2.4, 0.9)) return "y";
+  if (!inCircle(x, y, 8, 8.8, 5.6)) return null;
+  if (y > 10.6 + (fl(x) % 2 ? 0.9 : 0)) return "w";
+  if (inCircle(x, y, 6.2, 7.6, 0.6) || inCircle(x, y, 9.8, 7.6, 0.6)) return "o";
+  if (inPolygon(x, y, [[7, 8.6], [9, 8.6], [8, 10]])) return "A";
+  if (inEllipse(x, y, 4.8, 9.4, 1, 0.6) || inEllipse(x, y, 11.2, 9.4, 1, 0.6)) return "p";
+  return "y";
+});
+const OCTOPUS = make(M, M, (x, y) => {
+  const head = inEllipse(x, y, 8, 6.6, 5.4, 5.2) && y < 10;
+  // four legs that curl outwards at the tips
+  const legs = [[3.4, -1], [6.6, -1], [9.4, 1], [12.6, 1]].some(([cx, dir]) =>
+    (Math.abs(x - cx) < 1 && y >= 9 && y < 13.4) || inCircle(x, y, cx + dir * 0.9, 13.6, 1.1));
+  if (!head && !legs) return null;
+  if (inCircle(x, y, 6.2, 6.8, 0.7) || inCircle(x, y, 9.8, 6.8, 0.7)) return "o";
+  if (inEllipse(x, y, 4.6, 8.4, 1, 0.5) || inEllipse(x, y, 11.4, 8.4, 1, 0.5)) return "p";
+  return x > 10.8 ? "L" : "l";
+});
+
+const PENGUIN = make(M, M, (x, y) => {
+  if (inEllipse(x, y, 5.6, 15, 1.6, 0.8) || inEllipse(x, y, 10.4, 15, 1.6, 0.8)) return "a";
+  if (inEllipse(x, y, 2.4, 10, 1.1, 3) || inEllipse(x, y, 13.6, 10, 1.1, 3)) return "n";
+  if (!inEllipse(x, y, 8, 8.8, 5.4, 6.2)) return null;
+  if (inEllipse(x, y, 8, 10, 3.8, 4.8)) {
+    if (inCircle(x, y, 6.4, 7.4, 0.6) || inCircle(x, y, 9.6, 7.4, 0.6)) return "o";
+    if (inPolygon(x, y, [[7, 8.6], [9, 8.6], [8, 10]])) return "a";
+    if (inEllipse(x, y, 5.4, 9.4, 0.8, 0.5) || inEllipse(x, y, 10.6, 9.4, 0.8, 0.5)) return "p";
+    return "w";
+  }
+  return "n";
+});
+const SAKURA = make(M, M, (x, y) => {
+  const d = Math.hypot(x - 8, y - 8);
+  if (d < 1.6) return "y";
+  for (let k = 0; k < 5; k++) {
+    const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5, ca = Math.cos(a), sa = Math.sin(a);
+    if (inCircle(x, y, 8 + 6.4 * ca, 8 + 6.4 * sa, 1)) return null; // notch at the petal tip
+    if (inCircle(x, y, 8 + 3.8 * ca, 8 + 3.8 * sa, 2.7)) return d < 3 ? "P" : "p";
+  }
+  return null;
+});
+const NIGHT_CAT = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[2.4, 1.6], [6.6, 5], [2.6, 7]]) || inPolygon(x, y, [[13.6, 1.6], [9.4, 5], [13.4, 7]]))
+    return inPolygon(x, y, [[3.4, 3.4], [5.4, 5.2], [3.4, 6]]) || inPolygon(x, y, [[12.6, 3.4], [10.6, 5.2], [12.6, 6]]) ? "p" : "n";
+  if (!inEllipse(x, y, 8, 9.4, 6.2, 5.6)) return null;
+  if (inEllipse(x, y, 5.6, 8.6, 1, 1.3) || inEllipse(x, y, 10.4, 8.6, 1, 1.3)) return Math.abs(x - 5.6) < 0.4 || Math.abs(x - 10.4) < 0.4 ? "o" : "y";
+  if (inPolygon(x, y, [[7.2, 10.6], [8.8, 10.6], [8, 11.6]])) return "p";
+  return "n";
+}, { shine: false });
+const CRYSTAL_SHARDS = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[8, 1], [10.8, 4.6], [10.2, 14.6], [5.8, 14.6], [5.2, 4.6]])) return Math.abs(x - 7) < 0.5 && y > 4 && y < 11 ? "w" : x < 8 ? "l" : "L";
+  if (inPolygon(x, y, [[2.6, 6], [5, 8.2], [5.2, 14.6], [2.2, 14.6], [1.4, 8.8]])) return x < 3.4 ? "b" : "B";
+  if (inPolygon(x, y, [[13.4, 5], [14.8, 8.6], [14, 14.6], [11, 14.6], [11, 8]])) return x < 12.6 ? "p" : "P";
+  return null;
+}, { shine: false });
+const CAKE = make(M, M, (x, y) => {
+  if (inCircle(x, y, 10.6, 3, 1.7)) return inCircle(x, y, 10, 2.4, 0.5) ? "w" : "r";
+  const top = 8.2 - (x - 1.6) * 0.26;
+  if (x < 1.6 || x > 14.4 || y > 14 || y < top) return null;
+  if (y < top + 1.6 + (fl(x) % 3 === 0 ? 1 : 0)) return "w";
+  if (y > 9.8 && y < 11) return "P";
+  return x < 3 ? "Y" : "y";
+});
+const STAR_JAR = make(M, M, (x, y) => {
+  if (x > 4.4 && x < 11.6 && y > 1.6 && y < 4.4) return y < 3 ? "P" : "p";
+  if (!(x > 2.8 && x < 13.2 && y > 4.4 && y < 15) && !inEllipse(x, y, 8, 5, 4.6, 1)) return null;
+  if (inPolygon(x, y, starPts(6.6, 8.8, 2.8, 1.2)) || inPolygon(x, y, starPts(10.2, 12, 2.6, 1.1))) return "y";
+  if (inCircle(x, y, 10.6, 7.2, 0.7) || inCircle(x, y, 5.6, 12.8, 0.7)) return "p";
+  if (Math.abs(x - 4.2) < 0.5 && y > 6 && y < 12) return "w";
+  return "b";
+}, { shine: false });
+const LOVE_LETTER = make(M, M, (x, y) => {
+  if (!(x > 1.4 && x < 14.6 && y > 3.6 && y < 12.6)) return null;
+  const heart = inCircle(x, y, 7.1, 8.4, 1.1) || inCircle(x, y, 8.9, 8.4, 1.1) || inPolygon(x, y, [[5.9, 8.8], [10.1, 8.8], [8, 11]]);
+  if (heart) return "r";
+  if (line(x, y, 1.6, 3.8, 8, 9, 0.5) || line(x, y, 14.4, 3.8, 8, 9, 0.5)) return "l";
+  return y > 11.4 ? "c" : "w";
+}, { shine: false });
+const RAIN_CLOUD = make(M, M, (x, y) => {
+  if ([[4.6, 12.8], [8, 13.8], [11.4, 12.8]].some(([a, b]) => inEllipse(x, y, a, b, 1, 1.5))) return "b";
+  const on = (inCircle(x, y, 5, 5.8, 2.8) || inCircle(x, y, 8.6, 4.4, 3.4) || inCircle(x, y, 11.8, 6, 2.6) || (y > 5.8 && x > 2.4 && x < 14.2)) && y < 8.8;
+  if (!on) return null;
+  if (inCircle(x, y, 6.6, 6.4, 0.6) || inCircle(x, y, 10.4, 6.4, 0.6)) return "o";
+  if (inEllipse(x, y, 5, 7.6, 0.9, 0.5) || inEllipse(x, y, 12, 7.6, 0.9, 0.5)) return "p";
+  return y > 7.8 ? "l" : "w";
+});
+const MOON_RING = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[5.4, 2.4], [10.6, 2.4], [12, 4.4], [8, 8.2], [4, 4.4]])) return y < 4.4 ? (x < 8 ? "w" : "b") : x < 8 ? "l" : "L";
+  const d = Math.hypot(x - 8, y - 11);
+  if (d < 4.6 && d > 3.2) return y < 9.4 ? "Y" : "y";
+  return null;
+}, { shine: false });
+const SPELL_BOOK = make(M, M, (x, y) => {
+  if (x > 2 && x < 14 && y > 2 && y < 14.6) {
+    if (x > 12.4 && y > 3) return fl(y) % 2 ? "c" : "w"; // page edges
+    if (x < 3.8) return "P";
+    if (inPolygon(x, y, starPts(8.4, 8, 3.4, 1.4))) return "y";
+    if (inCircle(x, y, 5.4, 4.4, 0.6) || inCircle(x, y, 11, 12.4, 0.6)) return "y";
+    return "p";
+  }
+  return null;
+});
+
+// premium pieces (watch ads)
+const UNICORN = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[8.2, 5.2], [10.4, 5.8], [13, 0.6]])) return (fl(x + y) % 2) ? "Y" : "y";
+  if (inCircle(x, y, 3.2, 6.6, 2.1)) return "p";
+  if (inCircle(x, y, 2.6, 9.6, 2.1)) return "l";
+  if (inCircle(x, y, 3.2, 12.8, 2.1)) return "b";
+  if (inPolygon(x, y, [[4.6, 5.8], [6.8, 4.8], [4.8, 2.2]])) return inPolygon(x, y, [[5.2, 5], [6, 4.8], [5.2, 3.6]]) ? "p" : "w";
+  if (inPolygon(x, y, [[4.4, 11.6], [9.4, 12], [10, 15.4], [4, 15.4]])) return "w";
+  if (inCircle(x, y, 7.4, 8.8, 4.2) || inEllipse(x, y, 10.8, 10.8, 3.2, 2.4)) {
+    if (inCircle(x, y, 8.6, 8.2, 0.75)) return "o";
+    if (inEllipse(x, y, 9.4, 10.4, 0.9, 0.5)) return "p";
+    if (inCircle(x, y, 12.6, 10.6, 0.45)) return "l";
+    return "w";
+  }
+  return null;
+}, { shine: false });
+const BABY_DRAGON = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[5, 3.4], [6.4, 2.8], [4.8, 0.6]]) || inPolygon(x, y, [[11, 3.4], [9.6, 2.8], [11.2, 0.6]])) return "y";
+  if (inPolygon(x, y, [[3.4, 10], [0.6, 7], [1.2, 12.6]]) || inPolygon(x, y, [[12.6, 10], [15.4, 7], [14.8, 12.6]])) return "p";
+  if (inEllipse(x, y, 8, 12.4, 4.4, 3.2)) return inEllipse(x, y, 8, 12.8, 2.4, 2.2) ? "c" : "g";
+  if (!inEllipse(x, y, 8, 7, 5, 4.4)) return null;
+  if (inCircle(x, y, 6, 6.6, 1.1) || inCircle(x, y, 10, 6.6, 1.1)) return inCircle(x, y, 5.6, 6.2, 0.4) || inCircle(x, y, 9.6, 6.2, 0.4) ? "w" : "o";
+  if (inEllipse(x, y, 4.2, 8.6, 0.8, 0.5) || inEllipse(x, y, 11.8, 8.6, 0.8, 0.5)) return "p";
+  return x > 11 ? "G" : "g";
+}, { shine: false });
+const MERMAID_TAIL = make(M, M, (x, y) => {
+  if (inPolygon(x, y, [[8, 10.4], [1.6, 14.6], [5, 15.2], [8, 12.8]]) || inPolygon(x, y, [[8, 10.4], [14.4, 14.6], [11, 15.2], [8, 12.8]]))
+    return x < 4 || x > 12 ? "L" : "l";
+  if (!inPolygon(x, y, [[5.4, 1.2], [10.6, 1.2], [11, 5.6], [9.8, 9.6], [8.6, 11.4], [7.4, 11.4], [6.2, 9.6], [5, 5.6]])) return null;
+  if (y < 2.8) return "p";
+  return (fl(x) + fl(y / 1.5)) % 2 ? "t" : x > 9 ? "T" : "b";
+});
+const RAINBOW_HEART = make(M, M, (x, y) => {
+  const on = inCircle(x, y, 5, 5.4, 3.4) || inCircle(x, y, 11, 5.4, 3.4) || inPolygon(x, y, [[1.7, 6.4], [14.3, 6.4], [8, 14.8]]);
+  if (!on) return null;
+  return ["r", "r", "a", "a", "y", "y", "g", "g", "b", "b", "l", "l", "L", "L", "L", "L"][fl(y)] || "l";
+});
+const FAIRY = make(M, M, (x, y) => {
+  if (inPolygon(x, y, starPts(13.4, 2.6, 2.2, 0.9))) return "y";
+  if (line(x, y, 11.4, 9, 13.2, 3.8, 0.45)) return "Y";
+  if (inEllipse(x, y, 3.8, 7.4, 2.6, 3.2) || inEllipse(x, y, 4.6, 12, 2, 2)) return "b";
+  if (inEllipse(x, y, 12.2, 7.4, 2.2, 2.8) && x > 10.6) return "b";
+  if (inCircle(x, y, 8, 5, 3.2)) {
+    if (y < 4 || x < 5.6 || (x > 10.4 && y < 6)) return "a";
+    if (inCircle(x, y, 7, 5.4, 0.45) || inCircle(x, y, 9, 5.4, 0.45)) return "o";
+    if (inEllipse(x, y, 6.2, 6.4, 0.6, 0.4) || inEllipse(x, y, 9.8, 6.4, 0.6, 0.4)) return "p";
+    return "c";
+  }
+  if (inPolygon(x, y, [[8, 7.8], [12.4, 15], [3.6, 15]])) return y > 13.4 ? "P" : "p";
+  return null;
+}, { shine: false });
+
 /**
  * Pieces the player can put on the board. Free ones are owned from the start, `unlock` ones
  * open after that many cleared levels (both modes), and the rest are bought with coins.
@@ -545,6 +821,16 @@ export const PIECES = [
   { id: "sunflower", name: "Ayçiçeği", price: 0, unlock: 150, sprite: SUNFLOWER },
   { id: "gemheart", name: "Elmas Kalp", price: 0, unlock: 170, sprite: GEM_HEART },
   { id: "tiara", name: "Prenses Tacı", price: 0, unlock: 190, sprite: TIARA },
+  { id: "sakura", name: "Sakura", price: 0, unlock: 205, sprite: SAKURA },
+  { id: "penguin", name: "Penguen", price: 0, unlock: 220, sprite: PENGUIN },
+  { id: "letter", name: "Aşk Mektubu", price: 0, unlock: 235, sprite: LOVE_LETTER },
+  { id: "raincloud", name: "Yağmur Bulutu", price: 0, unlock: 250, sprite: RAIN_CLOUD },
+  { id: "cake", name: "Pasta Dilimi", price: 0, unlock: 265, sprite: CAKE },
+  { id: "nightcat", name: "Gece Kedisi", price: 0, unlock: 285, sprite: NIGHT_CAT },
+  { id: "starjar", name: "Yıldız Kavanozu", price: 0, unlock: 305, sprite: STAR_JAR },
+  { id: "shards", name: "Kristaller", price: 0, unlock: 325, sprite: CRYSTAL_SHARDS },
+  { id: "spellbook", name: "Büyü Kitabı", price: 0, unlock: 350, sprite: SPELL_BOOK },
+  { id: "moonring", name: "Ay Taşı Yüzük", price: 0, unlock: 380, sprite: MOON_RING },
   // shop: bought with coins
   { id: "heart", name: "Kalp", price: 25, sprite: HEART },
   { id: "clover", name: "Yonca", price: 35, sprite: CLOVER },
@@ -552,14 +838,33 @@ export const PIECES = [
   { id: "balloon", name: "Balon", price: 45, sprite: BALLOON },
   { id: "cherry", name: "Kiraz", price: 50, sprite: CHERRY },
   { id: "cupcake", name: "Kek", price: 60, sprite: STICKER_SPRITES.cupcake },
+  { id: "donut", name: "Donut", price: 60, sprite: DONUT },
   { id: "tulip", name: "Lale", price: 70, sprite: TULIP },
+  { id: "macaron", name: "Makaron", price: 75, sprite: MACARON },
   { id: "mushroom", name: "Mantar", price: 80, sprite: STICKER_SPRITES.mushroom },
+  { id: "watermelon", name: "Karpuz", price: 85, sprite: WATERMELON },
   { id: "duck", name: "Yavru Ördek", price: 90, sprite: DUCK },
+  { id: "chick", name: "Civciv", price: 95, sprite: CHICK },
   { id: "cloudpal", name: "Bulut Dostu", price: 100, sprite: STICKER_SPRITES.cloudpal },
+  { id: "ladybug", name: "Uğur Böceği", price: 105, sprite: LADYBUG },
   { id: "frog", name: "Kurbağacık", price: 110, sprite: FROG },
+  { id: "pineapple", name: "Ananas", price: 115, sprite: PINEAPPLE },
   { id: "ghost", name: "Hayaletçik", price: 120, sprite: GHOST },
   { id: "teacup", name: "Çay Fincanı", price: 130, sprite: STICKER_SPRITES.teacup },
+  { id: "bee", name: "Bal Arısı", price: 140, sprite: BEE },
   { id: "crystal", name: "Kristal Küre", price: 150, sprite: STICKER_SPRITES.crystal },
+  { id: "avocado", name: "Avokado", price: 160, sprite: AVOCADO },
+  { id: "cactus", name: "Kaktüs", price: 170, sprite: CACTUS },
   { id: "gem", name: "Elmas", price: 180, sprite: GEM },
   { id: "rainbow", name: "Gökkuşağı", price: 200, sprite: STICKER_SPRITES.rainbow },
+  { id: "octopus", name: "Ahtapot", price: 220, sprite: OCTOPUS },
+  // premium pieces: open after watching this many rewarded ads
+  { id: "rainbowheart", name: "Gökkuşağı Kalp", price: 0, ads: 1, sprite: RAINBOW_HEART },
+  { id: "goldbunny", name: "Altın Tavşan", price: 0, ads: 1, sprite: recolor(BUNNY, { w: "y", p: "a" }) },
+  { id: "crystalcat", name: "Kristal Kedi", price: 0, ads: 2, sprite: recolor(CAT, { l: "b", p: "w" }) },
+  { id: "unicorn", name: "Tek Boynuzlu At", price: 0, ads: 2, sprite: UNICORN },
+  { id: "mermaid", name: "Deniz Kızı", price: 0, ads: 2, sprite: MERMAID_TAIL },
+  { id: "dragon", name: "Bebek Ejderha", price: 0, ads: 3, sprite: BABY_DRAGON },
+  { id: "fairy", name: "Ay Perisi", price: 0, ads: 3, sprite: FAIRY },
+  { id: "pinkteddy", name: "Pembe Ayıcık", price: 0, ads: 3, sprite: recolor(TEDDY, { k: "p", c: "w", p: "P" }) },
 ];

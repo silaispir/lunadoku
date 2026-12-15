@@ -76,7 +76,7 @@ export function stickersUnlocked(cleared) {
 export function newSave() {
   return {
     version: 1, stars: {}, rstars: {}, coins: 0, hints: START_HINTS, sound: true, numbers: false,
-    pieces: ["bunny", "star"], piece: "bunny", name: "", playerId: "",
+    pieces: ["bunny", "star"], piece: "bunny", name: "", playerId: "", adViews: {},
   };
 }
 
@@ -130,19 +130,34 @@ export function scoreOf(save) {
 }
 
 // --- pieces for Ay Bölgeleri: free ones are owned from the start, `unlock` ones open after
-// that many cleared levels, and the rest are bought with coins
+// that many cleared levels, `ads` ones after watching that many rewarded ads, and the rest
+// are bought with coins
 export function pieceUnlocked(save, piece) {
   return !piece.unlock || clearedCount(save) >= piece.unlock;
 }
 
+/** Rewarded ads watched so far for a piece. */
+export function adViews(save, piece) {
+  return (save.adViews || {})[piece.id] || 0;
+}
+
 export function ownsPiece(save, piece) {
   if (piece.unlock) return pieceUnlocked(save, piece);
+  if (piece.ads) return adViews(save, piece) >= piece.ads;
   return piece.price === 0 || (save.pieces || []).includes(piece.id);
 }
 
-/** Buy (if needed) and select a piece. Returns "selected" | "bought" | "poor" | "locked". */
+/** Counts one watched ad towards a piece; returns true when that opened it. */
+export function addAdView(save, piece) {
+  if (!piece.ads || ownsPiece(save, piece)) return false;
+  save.adViews = { ...(save.adViews || {}), [piece.id]: adViews(save, piece) + 1 };
+  return ownsPiece(save, piece);
+}
+
+/** Buy (if needed) and select a piece. Returns "selected" | "bought" | "poor" | "locked" | "ads". */
 export function choosePiece(save, piece) {
   if (!pieceUnlocked(save, piece)) return "locked";
+  if (piece.ads && !ownsPiece(save, piece)) return "ads";
   if (!ownsPiece(save, piece)) {
     if (save.coins < piece.price) return "poor";
     save.coins -= piece.price;
