@@ -121,7 +121,7 @@ test("score: stars weighted by board size, capped by MAX_SCORE", async () => {
 
 test("some pieces unlock by clearing levels, not with coins", () => {
   const lvl = PIECES.filter((p) => p.unlock);
-  assert.ok(lvl.length >= 5 && PIECES.length >= 60);
+  assert.ok(lvl.length >= 5 && PIECES.length >= 80);
   const moon = PIECES.find((p) => p.id === "moon");
   const s = newSave();
   s.coins = 999;
@@ -155,7 +155,7 @@ test("pieces: free ones select, paid ones cost coins once", async () => {
 test("premium pieces open after watching their rewarded ads, never with coins", async () => {
   const { addAdView, adViews } = await import("../src/levels.js");
   const ads = PIECES.filter((p) => p.ads);
-  assert.ok(ads.length >= 6, "several premium pieces");
+  assert.ok(ads.length >= 14, "several premium pieces");
   const two = ads.find((p) => p.ads === 2);
   const s = newSave();
   s.coins = 9999;

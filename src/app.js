@@ -1031,7 +1031,6 @@ function rAnimate(i, cls) {
 // --- the celebration for a correctly placed piece (double tap or single-tap mode)
 const PRAISE = ["Harika!", "Süper!", "Tam isabet!", "Bravo!", "Çok iyi!", "Mükemmel!", "Işıl ışıl!", "Ay gibi!"];
 function placedFX(i) {
-  const { n } = R, r = Math.floor(i / n), c = i % n;
   const cell = $(`#rboard .rcell[data-i="${i}"]`);
   if (!cell) return;
   cell.classList.add("claimed");
@@ -1040,14 +1039,6 @@ function placedFX(i) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   pixelRing(cell);
   starBurst(cell, 7);
-  // a wave runs out from the piece along its row, column and region
-  const g = R.regions[i];
-  for (let j = 0; j < n * n; j++) {
-    const y = Math.floor(j / n), x = j % n;
-    if (j === i || (y !== r && x !== c && R.regions[j] !== g)) continue;
-    const dist = Math.abs(y - r) + Math.abs(x - c);
-    setTimeout(() => rAnimate(j, "wave"), 60 + dist * 45);
-  }
   const praise = R.streak > 1 ? `${PRAISE[(R.streak + i) % PRAISE.length]} x${R.streak}` : PRAISE[i % PRAISE.length];
   setTimeout(() => floatText(cell, praise), 140);
 }

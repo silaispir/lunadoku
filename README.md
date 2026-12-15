@@ -9,16 +9,16 @@ Pembe, piksel ve ay temalı bir sudoku bulmaca oyunu. Telefonda tarayıcıdan oy
 ### Ay Bölgeleri
 - Her satıra, her sütuna ve her renkli bölgeye **bir ay tavşanı** koy. Tavşanlar birbirine değemez, çapraz bile.
 - Dokun: ✕ işaretle · Çift dokun (ya da Tek dokunuş modu): seçtiğin taşı koy. ✕ işaretlerini sadece sen koyarsın.
-- Doğru taş: taş zıplayarak düşer, piksel halka ve yıldızlar uçar, satır/sütun/bölge boyunca bir dalga geçer; art arda doğrular "x2, x3…" seri sayar. Yanlış taş griye döner, titreyip kaybolur.
+- Doğru taş: taş zıplayarak düşer, piksel halka ve yıldızlar uçar; art arda doğrular "x2, x3…" seri sayar. Yanlış taş griye döner, titreyip kaybolur.
 - 500 hazır bölüm, 8 dünya; tahta büyür ve bölümler zorlaşır: Hilal Çayırı 5×5 (1–12), Yarım Ay Gölü 6×6 (13–38), Şişkin Ay Ormanı 7×7 (39–82), Dolunay Tepesi 8×8 (83–152), Yıldız Kalesi 9×9 (153–242), Nebula Bahçesi 10×10 (243–352), Gökada Sarayı 11×11 (353–436), Süpernova Tacı 12×12 (437–500). Sonrası **Ay Botu Dünyası** (aşağıda). Her bölümün tek bir çözümü vardır.
-- **Taş Dükkânı:** 66 piksel taş. Ay Tavşanı ve Yıldız ücretsiz; 30 hediye taş bölüm bitirdikçe açılır (3. bölümden 380. bölüme kadar), sonra Ay Botu her 20 bölümde yeni bir taş üretir; 26 taş coin ile, "Satın al" onayıyla açılır; 8 **özel taş** (Gökkuşağı Kalp, Altın Tavşan, Kristal Kedi, Tek Boynuzlu At, Deniz Kızı, Bebek Ejderha, Ay Perisi, Pembe Ayıcık) 1–3 ödüllü reklam izleyerek açılır.
+- **Taş Dükkânı:** 82 piksel taş. Ay Tavşanı ve Yıldız ücretsiz; 30 hediye taş bölüm bitirdikçe açılır (3. bölümden 380. bölüme kadar), sonra Ay Botu her 20 bölümde yeni bir taş üretir; 36 taş coin ile, "Satın al" onayıyla açılır (Çilekli Süt, Boba Çayı, Hamster, Kirpi, Yavru Fok, Kaplumbağa, Panda, Tilki, Koala, Shiba gibi); 14 **özel taş** (Gökkuşağı Kalp, Altın Tavşan, Melek Kalp, Pamuk Şeker, Kristal Kedi, Tek Boynuzlu At, Deniz Kızı, Yıldız Balina, Astronot Tavşan, Bebek Ejderha, Ay Perisi, Pembe Ayıcık, Ay Tilkisi, Anka Kuşu) 1–3 ödüllü reklam izleyerek açılır.
 - Canlar, yıldızlar, coin, ipucu ve çıkartmalar sudoku ile ortaktır.
 
 ### Ay Botu (otomatik bölüm ve taş yapıcı)
 
 - **Hazır bölümler:** her modun ilk 500 bölümünü bot araçları üretir (`node tools/gen-sudoku.mjs`, `node tools/gen-regions.mjs`; Ay Bölgeleri tüm işlemci çekirdeklerinde paralel çalışır). Sayıyı artırmak için bu dosyalardaki `PLAN` tablosunu büyütüp yeniden çalıştırmak yeter.
 - **Hazır bölümler bitince:** oyun içindeki Ay Botu (`src/bot.js`, `src/bot-worker.js`) her yeni bölümü telefonda, arka planda üretir. Bölümler hiç bitmez. Oynarken bir sonraki bölüm hazırlanır, bu yüzden beklemek nadirdir; beklerse "Ay Botu çalışıyor" kartı görünür. Bot bölümleri de tek çözümlüdür ve tahminsiz çözülür; bölüm N herkes için aynıdır (adil skor). Üretilen son 40 bölüm cihazda saklanır.
-- **Bot taşları:** 400. bölümden sonra her 20 bölümde bir yeni hediye taş. Bot, 26 çizimi 8 renk teması (Altın, Nane, Şeker, Lavanta, Buz, Mercan, Limon, Şeftali) ve 5 aksesuarla (taç, kurdele, yıldız, kalp) birleştirir: ör. "Taçlı Nane Kurbağa". 1040 farklı taş; sonra ✦ işaretli yeni turlar gelir.
+- **Bot taşları:** 400. bölümden sonra her 20 bölümde bir yeni hediye taş. Bot, 26 çizimi 8 renk teması (Altın, Nane, Şeker, Lavanta, Buz, Mercan, Limon, Şeftali) ve 4 aksesuarla (taç, kurdele, yıldız, kalp; ya da aksesuarsız) birleştirir: ör. "Taçlı Nane Kurbağa". 1040 farklı taş; sonra ✦ işaretli yeni turlar gelir.
 
 ### Reklamlar (gelir)
 

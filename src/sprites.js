@@ -814,6 +814,279 @@ const FAIRY = make(M, M, (x, y) => {
 }, { shine: false });
 
 
+// =====================================================================
+// More shop pieces: hand-drawn animals and treats (coins) and special ones (rewarded ads)
+// =====================================================================
+const HAMSTER = fromRows([
+  "................",
+  "...oo......oo...",
+  "..oDpo....opDo..",
+  "..oDDoooooooDo..",
+  ".oDDDDDDDDDDDDo.",
+  ".oDwDDDDDDDDDEo.",
+  "oDDDoDDDDDDoDDEo",
+  "oDDDoDDDDDDoDDEo",
+  "oDppDccccccDppEo",
+  "oDDDcccKKcccDDEo",
+  "oDDcccccccccDDEo",
+  "oDDccccccccccDEo",
+  ".oDDccccccccDEo.",
+  ".oDDDccccccDDEo.",
+  "..ooDpDDDDpDoo..",
+  "....oooooooo....",
+]);
+const HEDGEHOG = make(M, M, (x, y) => {
+  const fx = Math.floor(x), fy = Math.floor(y);
+  const face = inEllipse(x, y, 4.8, 10.4, 3.6, 3);
+  const back = inEllipse(x, y, 9.4, 9.8, 5.6, 4.4) || (inPolygon(x, y, starPts(9.4, 9.6, 6.3, 4.6, 9)) && y < 12.2);
+  const feet = inEllipse(x, y, 6.4, 14.2, 1.3, 0.9) || inEllipse(x, y, 11.6, 14.2, 1.3, 0.9);
+  if (fx === 1 && fy === 10) return "n"; // nose
+  if (face) return fx === 4 && fy === 9 ? "n" : fx === 5 && fy === 11 ? "p" : "c";
+  if (back) return (fx + fy) % 3 === 0 ? "k" : "K";
+  if (feet) return "K";
+  return null;
+});
+const PANDA = fromRows([
+  "................",
+  "..ooo......ooo..",
+  ".onnno....onnno.",
+  ".onnnoooooonnno.",
+  ".onnwwwwwwwwnno.",
+  ".owwwwwwwwwwwwo.",
+  "owwnnwwwwwwnnwwo",
+  "ownwnwwwwwwnwnwo",
+  "ownnnwwwwwwnnnwo",
+  "owpnwwwnnwwwnpwo",
+  "owpwwwwwwwwwwpwo",
+  ".owwwwwwwwwwwwo.",
+  ".onnowwwwwwonno.",
+  ".onnnwwwwwwnnno.",
+  "..oonnwwwwnnoo..",
+  "....oooooooo....",
+]);
+const FOX = fromRows([
+  "................",
+  ".oo..........oo.",
+  ".oAo........oAo.",
+  ".oAao......oaAo.",
+  ".oapaooooooapao.",
+  ".oappaaaaaappao.",
+  "oaaaaaaaaaaaaaAo",
+  "oawaaaaaaaaaaaAo",
+  "oaaaoaaaaaaoaaAo",
+  "owwaoaaaaaaoawwo",
+  "owwpwaaaaaawpwwo",
+  ".owwwwwnnwwwwwo.",
+  "..owwwwwwwwwwo..",
+  "...oowwwwwwoo...",
+  ".....oowwoo.....",
+  ".......oo.......",
+]);
+const KOALA = fromRows([
+  "................",
+  ".oooo......oooo.",
+  "oeeeeo....oeeeeo",
+  "oeddeooooooeddeo",
+  "oeddeeeeeeeeddeo",
+  ".oeweeeeeeeeeeo.",
+  ".oeeeeeeeeeeeeo.",
+  "oeeeoeeeeeeoeeeo",
+  "oeeeoennnneoeeeo",
+  "oepeeennnneeepeo",
+  "oeeeeeenneeeeeeo",
+  ".oeeeeeeeeeeeeo.",
+  ".oeeeddddddeeeo.",
+  "..oeeddddddeeo..",
+  "...ooeeeeeeoo...",
+  ".....oooooo.....",
+]);
+const SEAL = make(M, M, (x, y) => {
+  const fx = Math.floor(x), fy = Math.floor(y);
+  // a striped ball balanced on the nose
+  if (inCircle(x, y, 4.6, 2.6, 2)) return fx === 3 && fy === 1 ? "w" : fy === 2 ? "y" : "r";
+  const head = inCircle(x, y, 4.8, 8, 3.4);
+  const body = inEllipse(x, y, 9.4, 11.4, 5.8, 3.2);
+  const tail = inPolygon(x, y, [[13.4, 11], [15.6, 8.4], [15.4, 11.4], [15.6, 14], [13.4, 13]]);
+  const flipper = inEllipse(x, y, 7.6, 13.8, 2, 1.1);
+  if (head) {
+    if ((fx === 3 || fx === 6) && fy === 7) return "n";
+    if ((fx === 2 || fx === 7) && fy === 9) return "p";
+    if ((fx === 4 || fx === 5) && fy === 9) return "n";
+    return "i";
+  }
+  if (flipper) return "j";
+  if (body) return y > 12.6 ? "h" : "i";
+  if (tail) return "j";
+  return null;
+});
+const TURTLE = fromRows([
+  "................",
+  "................",
+  "................",
+  ".......oooooo...",
+  "......owgggggo..",
+  ".....oggGGGgggo.",
+  ".ooooggGgggGgggo",
+  "ogngoGgGgggGgGgo",
+  "ogggoGggGGGggGgo",
+  "ogpgoyyyyyyyyyyo",
+  ".ooooggoooooggoo",
+  "....oggo...oggo.",
+  ".....oo.....oo..",
+  "................",
+  "................",
+  "................",
+]);
+const BOBA = fromRows([
+  "..........oo....",
+  ".........oPo....",
+  "........oPo.....",
+  "....ooooPoooo...",
+  "...owwwwPwwwwo..",
+  "..oddddddddddo..",
+  "..oooooooooooo..",
+  "...oDwDDDDDDDo..",
+  "...oDDDDDDDDDo..",
+  "...oDDoDDDoDDo..",
+  "...oDpDDKDDpDo..",
+  "....oDDDDDDDo...",
+  "....onDnDnDno...",
+  "....oDnDnDnDo...",
+  ".....ooooooo....",
+  "................",
+]);
+const SHIBA = fromRows([
+  "................",
+  "................",
+  "..oo........oo..",
+  ".oaao......oaao.",
+  ".oacaooooooacao.",
+  "oaaaaaaaaaaaaaao",
+  "oawaaaaaaaaaaaAo",
+  "oaaacaaaaaacaaAo",
+  "oaaaoaaaaaaoaaAo",
+  "oaccoccccccoccao",
+  "occpcccnncccpcco",
+  ".occccoccocccco.",
+  "..occccppcccco..",
+  "...ooccccccoo...",
+  ".....oooooo.....",
+  "................",
+]);
+const STRAWBERRY_MILK = fromRows([
+  "................",
+  "......oooo......",
+  ".....owwwwo.....",
+  "....owwwwwwo....",
+  "...owwwwwwwwo...",
+  "...oppppppppo...",
+  "...owwwwwwwPo...",
+  "...owwowwowPo...",
+  "...owwowwowPo...",
+  "...owpwKKwpPo...",
+  "...opppggppPo...",
+  "...opprrrrpPo...",
+  "...oppprrppPo...",
+  "...oppppppPPo...",
+  "...oooooooooo...",
+  "................",
+]);
+// --- special pieces for rewarded ads
+const ANGEL_HEART = fromRows([
+  "................",
+  "................",
+  ".....oooooo.....",
+  "....oyywwyyo....",
+  ".....oooooo.....",
+  "oo............oo",
+  "owo.ooo..ooo.owo",
+  "owworrroorrrowwo",
+  "owlorwrrrrrrolwo",
+  ".owlorrrrrrolwo.",
+  "..oo.orrrrPo.oo.",
+  "......orrPo.....",
+  ".......oPo......",
+  "........o.......",
+  "................",
+  "................",
+]);
+const COTTON_CANDY = make(M, M, (x, y) => {
+  if (x > 7 && x < 9 && y > 11.4) return y > 14.2 ? "K" : "c"; // the stick
+  const blobs = [[5, 5.4, 3.4], [10.6, 4.6, 3.6], [8, 7.6, 4.2], [3.8, 8.4, 2.6], [12.3, 8.4, 2.6]];
+  if (!blobs.some(([cx, cy, r]) => inCircle(x, y, cx, cy, r))) return null;
+  const fx = Math.floor(x), fy = Math.floor(y);
+  if (fy === 8 && (fx === 6 || fx === 10)) return "n"; // eyes
+  if (fy === 9 && (fx === 5 || fx === 11)) return "P"; // cheeks
+  if (fy === 9 && fx === 8) return "n"; // mouth
+  if (inCircle(x, y, 4.2, 4.2, 1.1) || inCircle(x, y, 10, 3.2, 0.9)) return "7";
+  if (inCircle(x, y, 8, 7.6, 4.2)) return "8";
+  return inCircle(x, y, 10.6, 4.6, 3.6) ? "i" : x > 9 ? "e" : "p";
+});
+const STAR_WHALE = make(M, M, (x, y) => {
+  const body = inEllipse(x, y, 9, 10, 6.4, 4.2);
+  const tail = inPolygon(x, y, [[3.4, 10.6], [0.6, 6.6], [1.4, 5.2], [2.8, 6.8], [4, 4.6], [4.8, 6], [4.4, 9.6]]);
+  const fx = Math.floor(x), fy = Math.floor(y);
+  // a spout of water with a little star on top
+  if ((fx === 11 && fy >= 3 && fy <= 5) || (fx === 10 && fy === 3) || (fx === 12 && fy === 3)) return "i";
+  if ((fx === 11 && fy === 1) || (fy === 0 && fx === 11) || (fy === 1 && (fx === 10 || fx === 12))) return "y";
+  if (!body && !tail) return null;
+  if (fx === 12 && (fy === 9 || fy === 10)) return "n"; // eye
+  if (fx === 13 && fy === 11) return "p";
+  if ([[6, 7], [9, 7], [7, 9], [4, 8], [10, 8]].some(([a, b]) => a === fx && b === fy)) return "y";
+  if (body && y > 11.6) return fy % 2 ? "h" : "i"; // striped belly
+  return "B";
+});
+const ASTRO_BUNNY = fromRows([
+  ".....oooooo.....",
+  "...ooiiiiiioo...",
+  "..oiwooiiooiio..",
+  ".oiwowpoopwoiio.",
+  "oiwiowpoopwoiiio",
+  "oiiiowpoopwoiiio",
+  "oiioowwoowwooiio",
+  "oiowwwwwwwwwwoio",
+  "oiowwnwwwwnwwoio",
+  "oiowwnwwwwnwwoio",
+  "oiowpwwppwwpwoio",
+  "oiiowwwwwwwwoiio",
+  ".oiiooooooooiio.",
+  "..ollllllllllo..",
+  ".olllllyylllllo.",
+  ".oooooooooooooo.",
+]);
+const MOON_FOX = layer(
+  make(M, M, (x, y) => (inEllipse(x, y, 2.4, 12.4, 2.2, 3.2) || inEllipse(x, y, 13.6, 12.4, 2.2, 3.2) ? (y < 10.6 ? "w" : "l") : null), { shine: false }),
+  recolor(FOX, { a: "w", A: "d", p: "l", n: "P" }),
+  fromRows([
+    "................", "................", "................", "................",
+    "........y.......", ".......y........", "........y.......", "................",
+    "...r........r...", "................", "................", "................",
+    "................", "................", "................", "................",
+  ]),
+);
+const PHOENIX = make(M, M, (x, y) => {
+  const fx = Math.floor(x), fy = Math.floor(y);
+  const body = inCircle(x, y, 8, 9.4, 4.4);
+  const crest = inPolygon(x, y, [[6.6, 5.4], [6.2, 3], [7.6, 4.4]]) || inPolygon(x, y, [[7, 5.2], [8, 0.2], [9, 5.2]]) ||
+    inPolygon(x, y, [[9.4, 5.4], [9.8, 3], [8.4, 4.4]]);
+  const wingL = inPolygon(x, y, [[4.4, 8], [0.4, 3.6], [1.6, 7], [0.2, 8.4], [2, 9.8], [0.8, 11.6], [4.6, 11.4]]);
+  const wingR = inPolygon(x, y, [[11.6, 8], [15.6, 3.6], [14.4, 7], [15.8, 8.4], [14, 9.8], [15.2, 11.6], [11.4, 11.4]]);
+  const tail = inPolygon(x, y, [[6, 12.6], [4.8, 15.8], [6.8, 14.4], [8, 15.9], [9.2, 14.4], [11.2, 15.8], [10, 12.6]]);
+  if (body) {
+    if ((fx === 6 || fx === 9) && (fy === 8 || fy === 9)) return "n"; // eyes
+    if ((fx === 7 || fx === 8) && fy === 10) return "Y"; // beak
+    if ((fx === 5 || fx === 10) && fy === 10) return "p";
+    return inEllipse(x, y, 8, 11.6, 2.8, 2.2) ? "y" : "a";
+  }
+  if (wingL || wingR) {
+    const out = wingL ? 4.4 - x : x - 11.6;
+    return out > 2.8 ? "r" : out > 1.4 ? "A" : "a";
+  }
+  if (crest) return y < 3 ? "r" : "a";
+  if (tail) return y > 14.4 ? "r" : "A";
+  return null;
+});
+
 // Ay Botu, the little robot that makes new levels and pieces
 export const BOT_FACE = make(M, M, (x, y) => {
   if (inCircle(x, y, 8, 2.2, 1.5)) return inCircle(x, y, 7.6, 1.8, 0.5) ? "w" : "y";
@@ -951,6 +1224,7 @@ export const PIECES = [
   { id: "cherry", name: "Kiraz", price: 50, sprite: CHERRY },
   { id: "cupcake", name: "Kek", price: 60, sprite: STICKER_SPRITES.cupcake },
   { id: "donut", name: "Donut", price: 60, sprite: DONUT },
+  { id: "strawberrymilk", name: "Çilekli Süt", price: 65, sprite: STRAWBERRY_MILK },
   { id: "tulip", name: "Lale", price: 70, sprite: TULIP },
   { id: "macaron", name: "Makaron", price: 75, sprite: MACARON },
   { id: "mushroom", name: "Mantar", price: 80, sprite: STICKER_SPRITES.mushroom },
@@ -962,23 +1236,38 @@ export const PIECES = [
   { id: "frog", name: "Kurbağacık", price: 110, sprite: FROG },
   { id: "pineapple", name: "Ananas", price: 115, sprite: PINEAPPLE },
   { id: "ghost", name: "Hayaletçik", price: 120, sprite: GHOST },
+  { id: "boba", name: "Boba Çayı", price: 125, sprite: BOBA },
   { id: "teacup", name: "Çay Fincanı", price: 130, sprite: STICKER_SPRITES.teacup },
+  { id: "hamster", name: "Hamster", price: 135, sprite: HAMSTER },
   { id: "bee", name: "Bal Arısı", price: 140, sprite: BEE },
+  { id: "hedgehog", name: "Kirpi", price: 145, sprite: HEDGEHOG },
   { id: "crystal", name: "Kristal Küre", price: 150, sprite: STICKER_SPRITES.crystal },
+  { id: "seal", name: "Yavru Fok", price: 155, sprite: SEAL },
   { id: "avocado", name: "Avokado", price: 160, sprite: AVOCADO },
   { id: "cactus", name: "Kaktüs", price: 170, sprite: CACTUS },
+  { id: "turtle", name: "Kaplumbağa", price: 175, sprite: TURTLE },
   { id: "gem", name: "Elmas", price: 180, sprite: GEM },
+  { id: "panda", name: "Panda", price: 190, sprite: PANDA },
   { id: "rainbow", name: "Gökkuşağı", price: 200, sprite: STICKER_SPRITES.rainbow },
+  { id: "fox", name: "Tilki", price: 210, sprite: FOX },
   { id: "octopus", name: "Ahtapot", price: 220, sprite: OCTOPUS },
+  { id: "koala", name: "Koala", price: 240, sprite: KOALA },
+  { id: "shiba", name: "Shiba", price: 260, sprite: SHIBA },
   // premium pieces: open after watching this many rewarded ads
   { id: "rainbowheart", name: "Gökkuşağı Kalp", price: 0, ads: 1, sprite: RAINBOW_HEART },
   { id: "goldbunny", name: "Altın Tavşan", price: 0, ads: 1, sprite: recolor(BUNNY, { w: "y", p: "a" }) },
+  { id: "angelheart", name: "Melek Kalp", price: 0, ads: 1, sprite: ANGEL_HEART },
+  { id: "cottoncandy", name: "Pamuk Şeker", price: 0, ads: 1, sprite: COTTON_CANDY },
   { id: "crystalcat", name: "Kristal Kedi", price: 0, ads: 2, sprite: recolor(CAT, { l: "b", p: "w" }) },
   { id: "unicorn", name: "Tek Boynuzlu At", price: 0, ads: 2, sprite: UNICORN },
   { id: "mermaid", name: "Deniz Kızı", price: 0, ads: 2, sprite: MERMAID_TAIL },
+  { id: "starwhale", name: "Yıldız Balina", price: 0, ads: 2, sprite: STAR_WHALE },
+  { id: "astrobunny", name: "Astronot Tavşan", price: 0, ads: 2, sprite: ASTRO_BUNNY },
   { id: "dragon", name: "Bebek Ejderha", price: 0, ads: 3, sprite: BABY_DRAGON },
   { id: "fairy", name: "Ay Perisi", price: 0, ads: 3, sprite: FAIRY },
   { id: "pinkteddy", name: "Pembe Ayıcık", price: 0, ads: 3, sprite: recolor(TEDDY, { k: "p", c: "w", p: "P" }) },
+  { id: "moonfox", name: "Ay Tilkisi", price: 0, ads: 3, sprite: MOON_FOX },
+  { id: "phoenix", name: "Anka Kuşu", price: 0, ads: 3, sprite: PHOENIX },
 ];
 
 /** Finds a piece by id, including the bot's pieces ("bot-N"). */
