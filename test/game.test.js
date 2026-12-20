@@ -180,3 +180,22 @@ test("numbers are on by default, and a player who turns them off keeps that", as
   setNumbers(s, false);
   assert.equal(upgradeSave(JSON.parse(JSON.stringify(s))).numbers, false);
 });
+
+test("pieces with a face smile when placed right: closed happy eyes, nothing else moves", async () => {
+  const { PIECES, botPiece, happyFace } = await import("../src/sprites.js");
+  const faces = PIECES.filter((p) => p.face);
+  assert.ok(faces.length >= 30, "most animal pieces have a face");
+  for (const p of faces) {
+    const h = happyFace(p.sprite, p.face);
+    assert.ok(h, `${p.id} gets a happy face`);
+    assert.equal(h.px.length, p.sprite.px.length);
+    const changed = h.px.filter((k, i) => k !== p.sprite.px[i]).length;
+    assert.ok(changed >= 2 && changed <= 14, `${p.id}: only the eyes and cheeks change (${changed} pixels)`);
+    // the silhouette stays the same, so the piece does not jump
+    h.px.forEach((k, i) => assert.equal(!k, !p.sprite.px[i]));
+  }
+  assert.equal(happyFace(PIECES.find((p) => p.id === "star").sprite, undefined), null);
+  // the bot's animals smile too
+  const botAnimal = [...Array(60)].map((_, k) => botPiece(k)).find((p) => p.face && happyFace(p.sprite, p.face));
+  assert.ok(botAnimal);
+});

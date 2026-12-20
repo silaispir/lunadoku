@@ -6,7 +6,7 @@ import {
   adViews, addAdView, isBotLevel, setNumbers, upgradeSave,
 } from "./levels.js";
 import { adsAvailable, initAds, showRewarded } from "./ads.js";
-import { BOT_FACE, COIN, HERO, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, botPiecesFor, findPiece, toDataURL } from "./sprites.js";
+import { BOT_FACE, COIN, HERO, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, botPiecesFor, findPiece, happyFace, toDataURL } from "./sprites.js";
 import { play, setSound } from "./audio.js";
 import { R_LEVEL_COUNT, R_WORLDS, isRegionUnlocked, regionLevel, rWorldOf } from "./regions.js";
 
@@ -32,6 +32,15 @@ const pieceImgs = new Map();
 function pieceImg(p) {
   if (!pieceImgs.has(p.id)) pieceImgs.set(p.id, toDataURL(p.sprite, 1));
   return pieceImgs.get(p.id);
+}
+const happyImgs = new Map();
+/** The piece smiling with closed eyes (see happyFace), or null for pieces without a face. */
+function pieceHappyImg(p) {
+  if (!happyImgs.has(p.id)) {
+    const face = p.face ? happyFace(p.sprite, p.face) : null;
+    happyImgs.set(p.id, face ? toDataURL(face, 1) : null);
+  }
+  return happyImgs.get(p.id);
 }
 
 /** Largest CSS size <= target that maps each sprite pixel to a whole number of device pixels. */
@@ -121,6 +130,8 @@ function drawLines(svg, n, edges) {
     .join("");
 }
 const pieceOf = (id) => findPiece(id) || PIECES[0];
+// a pixel "play" triangle drawn with CSS: the ▶ character turns into a colour emoji box on Android and iOS
+const PLAY = `<i class="play" aria-hidden="true"></i>`;
 
 // =====================================================================
 // Ay Botu: after the 500 made-ahead levels of a mode, the bot makes each new level on this device
@@ -578,7 +589,7 @@ function openHintShop() {
       <button class="btn big pack-buy" data-pack="${p.id}" ${save.coins < p.price ? "disabled" : ""}>
         Satın al · <img class="coin-img" src="${IMG.coin}" alt="" />${p.price}</button></div>`).join("") +
     (adsAvailable() ? `<div class="pack"><span class="pack-n">✦ 1 ipucu</span>
-      <button class="btn big ad-btn" id="hint-ad">▶ Reklam izle</button></div>` : "");
+      <button class="btn big ad-btn" id="hint-ad">${PLAY}Reklam izle</button></div>` : "");
   $("#hint-left").textContent = save.hints || 0;
   updateCoins();
   $("#hintshop").hidden = false;
@@ -676,7 +687,7 @@ function celebrate(result) {
   const dbl = $("#win-double");
   dbl.hidden = !adsAvailable();
   dbl.disabled = false;
-  dbl.textContent = `▶ Reklam izle · coin x2`;
+  dbl.innerHTML = `${PLAY}Reklam izle · coin x2`;
   dbl.onclick = async () => {
     dbl.disabled = true;
     if (!(await showRewarded())) {
@@ -901,7 +912,7 @@ function renderShop() {
   const item = (p) => {
     const owned = ownsPiece(save, p), sel = save.piece === p.id, earned = pieceUnlocked(save, p);
     const label = sel ? "Seçili" : owned ? "Seç" : !earned ? `🔒 ${p.unlock} bölüm`
-      : p.ads ? `<span class="ad-tag">▶</span>${adViews(save, p)}/${p.ads}` : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
+      : p.ads ? `<span class="ad-tag">${PLAY}</span>${adViews(save, p)}/${p.ads}` : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price}`;
     const cls = [owned ? "" : "locked", earned ? "" : "sealed", sel ? "selected" : "", shopPending === p.id ? "pending" : "",
       p.ads ? "premium" : ""].join(" ");
     return `<button class="shop-item ${cls}" data-piece="${p.id}">
@@ -926,13 +937,13 @@ function renderShop() {
     $("#buy-img").src = pieceImg(p);
     $("#buy-name").textContent = p.name;
     $("#buy-cost").innerHTML = p.ads
-      ? `▶ ${p.ads} reklam izle · ${adViews(save, p)}/${p.ads}`
+      ? `${PLAY}${p.ads} reklam izle · ${adViews(save, p)}/${p.ads}`
       : `<img class="coin-img" src="${IMG.coin}" alt="" />${p.price} coin`;
     const btn = $("#buy-confirm");
     btn.classList.toggle("ad-btn", !!p.ads);
     if (p.ads) {
       btn.disabled = !adsAvailable();
-      btn.textContent = adsAvailable() ? "▶ Reklam izle" : "Reklam şu an yok";
+      btn.innerHTML = adsAvailable() ? `${PLAY}Reklam izle` : "Reklam şu an yok";
     } else {
       btn.disabled = short > 0;
       btn.textContent = short > 0 ? `${short} coin daha gerekli` : "Satın al";
@@ -1045,6 +1056,42 @@ function placedFX(i) {
   setTimeout(() => floatText(cell, praise), 140);
 }
 
+/** Once the piece has landed it is happy: it smiles with closed eyes, hops twice and little hearts rise. */
+function cheer(i, delay = 600) {
+  setTimeout(() => {
+    const cell = $(`#rboard .rcell[data-i="${i}"]`), img = cell?.querySelector("img.piece");
+    if (!img) return;
+    const p = pieceOf(save.piece), happy = pieceHappyImg(p);
+    if (happy) img.src = happy;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cell.classList.remove("cheer");
+      void cell.offsetWidth;
+      cell.classList.add("cheer");
+      hearts(cell);
+    }
+    setTimeout(() => {
+      cell.classList.remove("cheer");
+      // back to the usual face, unless the piece was changed in the meantime
+      if (img.isConnected && happy && save.piece === p.id) img.src = pieceImg(p);
+    }, 1500);
+  }, delay);
+}
+
+/** Two or three small pixel hearts float up from the top of an element. */
+function hearts(el) {
+  const r = el.getBoundingClientRect(), size = Math.max(10, Math.min(18, Math.round(r.width * 0.3)));
+  for (let k = 0; k < 3; k++) {
+    const h = document.createElement("img");
+    h.className = "love";
+    h.src = IMG.raw[2];
+    h.alt = "";
+    const x = r.left + r.width * (0.25 + 0.25 * k) - size / 2;
+    h.style.cssText = `left:${x}px;top:${r.top + r.height * 0.15}px;width:${size}px;height:${size}px;--delay:${k * 160}ms;--sway:${(k - 1) * 6}px`;
+    $("#fx").appendChild(h);
+    setTimeout(() => h.remove(), 1300);
+  }
+}
+
 /** A wrong piece shows up greyed out for a moment, shakes and fades away. */
 function wrongGhost(i) {
   const cell = $(`#rboard .rcell[data-i="${i}"]`);
@@ -1124,6 +1171,7 @@ function placeMoon(i, { hinted = false } = {}) {
     R.streak = (R.streak || 0) + 1;
     placedFX(i);
   }
+  cheer(i, hinted ? 650 : 600);
   play("group");
   if (R.state.filter((s) => s === "moon").length === n) {
     R.over = true;
@@ -1262,10 +1310,26 @@ function buildSky() {
 /** Stagger the entrance of a list of elements. */
 function stagger(els, step = 28) {
   els.forEach((el, k) => {
-    el.style.setProperty("--delay", `${Math.min(k * step, 600)}ms`);
+    const delay = Math.min(k * step, 600);
+    el.style.setProperty("--delay", `${delay}ms`);
     el.classList.remove("enter");
     void el.offsetWidth;
     el.classList.add("enter");
+    // the entrance plays once: if "enter" stayed, any later animation on the element (a placed piece's
+    // flash) would hand the animation back to the entrance when it ends, and the tile would vanish
+    // over the dark board for a moment
+    const done = (e) => {
+      if (e.target !== el || e.animationName !== "tile-in") return;
+      el.classList.remove("enter");
+      el.removeEventListener("animationend", done);
+      clearTimeout(el.enterTimer);
+    };
+    if (el.enterDone) el.removeEventListener("animationend", el.enterDone); // an earlier entrance no longer counts
+    clearTimeout(el.enterTimer);
+    el.enterDone = done;
+    el.addEventListener("animationend", done);
+    // and in any case once it is over (animation events do not come while the app is in the background)
+    el.enterTimer = setTimeout(() => done({ target: el, animationName: "tile-in" }), delay + 450);
   });
 }
 

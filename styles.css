@@ -262,7 +262,12 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .piece-tool img { width: 32px; height: 32px; image-rendering: pixelated; }
 /* only the list of pieces scrolls: the buy bar and "Tamam" stay in view */
 .shop-card { max-height: 92dvh; overflow: hidden; }
-.shop-card > .shop-grid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px; padding: 8px 14px; }
+.shop-card > .shop-grid {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -10px; padding: 8px 14px;
+  /* rows keep their full height in the short scroll box: the special pieces clip their shine (overflow: hidden),
+     which lets a grid row shrink them to nothing otherwise */
+  grid-auto-rows: max-content; align-content: start;
+}
 .shop-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; box-shadow: 0 -3px 0 var(--lilac); }
 .shop-foot .btn { margin: 0; }
 .shop-card > .coins { align-self: center; }
@@ -288,7 +293,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .buy-info { display: flex; flex-direction: column; text-align: left; gap: 2px; }
 .buy-info span { display: flex; align-items: center; gap: 4px; }
 .buy-actions { grid-column: 1 / -1; display: flex; gap: 6px; }
-.buy-actions .btn { flex: 1; margin: 4px; font-size: 18px; }
+.buy-actions .btn { flex: 1; margin: 4px; font-size: 18px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .btn:disabled { background: #e4dcef; color: #9a8cb8; text-shadow: none; }
 
 /* =====================================================================
@@ -441,6 +446,27 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   100% { transform: none; }
 }
 .rcell.drop { animation: cell-flash .5s ease-out; }
+/* the happy hop after landing (the face also swaps to a smile, see cheer() in app.js) */
+.rcell.cheer img.piece { animation: cheer .9s ease-in-out both; transform-origin: 50% 90%; }
+@keyframes cheer {
+  0% { transform: none; }
+  12% { transform: scale(1.12, .86); }
+  30% { transform: translateY(-16%) scale(.94, 1.08) rotate(-5deg); }
+  46% { transform: scale(1.08, .9); }
+  64% { transform: translateY(-9%) scale(.97, 1.04) rotate(5deg); }
+  80% { transform: scale(1.03, .97); }
+  100% { transform: none; }
+}
+.love {
+  position: absolute; pointer-events: none; image-rendering: pixelated; opacity: 0;
+  animation: love 1.1s ease-out var(--delay, 0ms) forwards;
+}
+@keyframes love {
+  0% { opacity: 0; transform: translateY(0) scale(.5); }
+  20% { opacity: 1; transform: translate(calc(var(--sway) * -1), -40%) scale(1); }
+  60% { opacity: 1; transform: translate(var(--sway), -140%) scale(1); }
+  100% { opacity: 0; transform: translate(0, -220%) scale(.8); }
+}
 @keyframes cell-flash { 0%, 20% { filter: brightness(1.35) saturate(1.2); } }
 .rcell img.ghost { position: absolute; filter: grayscale(.7) sepia(.4) hue-rotate(-30deg) opacity(.85); animation: ghost .62s ease-in forwards; }
 @keyframes ghost { 0% { transform: scale(1.15); } 15% { transform: translateX(-12%) rotate(-8deg); } 30% { transform: translateX(12%) rotate(8deg); } 45% { transform: translateX(-8%); } 60% { transform: none; opacity: 1; } 100% { transform: scale(.4) translateY(30%); opacity: 0; } }
@@ -469,9 +495,18 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   background: linear-gradient(110deg, transparent 35%, #ffffffb0 50%, transparent 65%) -150% 0 / 250% 100% no-repeat;
   animation: sweep 3.6s ease-in-out infinite;
 }
-.shop-item.premium.locked img { filter: none; opacity: .9; }
+/* the shine passes behind the drawing and the text, so the piece itself stays crisp */
+.shop-item.premium > * { position: relative; z-index: 1; }
+.shop-item.premium.locked img { filter: none; }
 .shop-item.premium.selected { background: var(--pink); }
-.ad-tag { background: var(--pink-deep); color: #fff; font-size: 10px; padding: 0 4px; margin-right: 2px; line-height: 14px; }
+.ad-tag { background: var(--pink-deep); color: #fff; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 14px; margin-right: 2px; }
+.ad-tag .play { margin: 0 0 0 1px; height: 8px; width: 5px; }
+/* a stepped pixel triangle (4 x 7) in the text colour */
+.play {
+  display: inline-block; width: .45em; height: .78em; margin-right: .35em; background: currentColor; vertical-align: -.05em; flex: none;
+  clip-path: polygon(0 0, 25% 0, 25% 14.3%, 50% 14.3%, 50% 28.6%, 75% 28.6%, 75% 42.9%, 100% 42.9%, 100% 57.1%, 75% 57.1%,
+    75% 71.4%, 50% 71.4%, 50% 85.7%, 25% 85.7%, 25% 100%, 0 100%);
+}
 .btn.ad-btn { background: linear-gradient(180deg, #ffd36b, #ffb84d); color: var(--ink); text-shadow: 1px 1px 0 #fff6; font-size: 20px; }
 .btn.ad-btn:disabled { background: #e4dcef; color: #9a8cb8; }
 .ad-standin { position: fixed; inset: 0; z-index: 60; background: #2b2147ee; display: flex; align-items: center; justify-content: center; padding: 24px; animation: fade-in .2s; }

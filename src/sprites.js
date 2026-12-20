@@ -911,7 +911,7 @@ const SEAL = make(M, M, (x, y) => {
   if (head) {
     if ((fx === 3 || fx === 6) && fy === 7) return "n";
     if ((fx === 2 || fx === 7) && fy === 9) return "p";
-    if ((fx === 4 || fx === 5) && fy === 9) return "n";
+    if ((fx === 4 || fx === 5) && fy === 10) return "n";
     return "i";
   }
   if (flipper) return "j";
@@ -1112,9 +1112,9 @@ export const BOT_FACE = make(M, M, (x, y) => {
 // They are made from their number alone, so piece N is the same for every player.
 // =====================================================================
 const BOT_BASES = [
-  ["Tavşan", BUNNY], ["Kedi", CAT], ["Yıldız", STAR], ["Kalp", HEART], ["Hilal", MOON], ["Ayıcık", TEDDY],
-  ["Baykuş", OWL], ["Kurbağa", FROG], ["Ördek", DUCK], ["Penguen", PENGUIN], ["Civciv", CHICK], ["Ahtapot", OCTOPUS],
-  ["Hayalet", GHOST], ["Balon", BALLOON], ["Kabuk", SHELL], ["Kelebek", BUTTERFLY], ["Lale", TULIP], ["Kiraz", CHERRY],
+  ["Tavşan", BUNNY, true], ["Kedi", CAT, true], ["Yıldız", STAR], ["Kalp", HEART], ["Hilal", MOON], ["Ayıcık", TEDDY, true],
+  ["Baykuş", OWL, true], ["Kurbağa", FROG, true], ["Ördek", DUCK, [[5, 4]]], ["Penguen", PENGUIN, true], ["Civciv", CHICK, true], ["Ahtapot", OCTOPUS, true],
+  ["Hayalet", GHOST, true], ["Balon", BALLOON], ["Kabuk", SHELL], ["Kelebek", BUTTERFLY], ["Lale", TULIP], ["Kiraz", CHERRY],
   ["Donut", DONUT], ["Makaron", MACARON], ["Lolipop", LOLLIPOP], ["Dondurma", ICECREAM], ["Yonca", CLOVER],
   ["Ayçiçeği", SUNFLOWER], ["Elmas", GEM], ["Mantar", STICKER_SPRITES.mushroom],
 ];
@@ -1161,10 +1161,10 @@ const botCache = new Map();
 export function botPiece(k) {
   if (!botCache.has(k)) {
     const [b, t, a] = botCombo(k), round = Math.floor(k / BOT_TOTAL);
-    const [baseName, base] = BOT_BASES[b], [themeName, keys] = BOT_THEMES[t], [accName, acc] = ACCESSORIES[a];
+    const [baseName, base, face = false] = BOT_BASES[b], [themeName, keys] = BOT_THEMES[t], [accName, acc] = ACCESSORIES[a];
     const body = theme(base, keys);
     botCache.set(k, {
-      id: `bot-${k}`, bot: true, price: 0, unlock: BOT_GIFT_FROM + k * BOT_GIFT_EVERY,
+      id: `bot-${k}`, bot: true, price: 0, unlock: BOT_GIFT_FROM + k * BOT_GIFT_EVERY, face,
       name: [accName, themeName, baseName].filter(Boolean).join(" ") + (round ? ` ${"✦".repeat(Math.min(round, 3))}` : ""),
       sprite: acc ? layer(body, acc) : body,
     });
@@ -1183,33 +1183,33 @@ export function botPiecesFor(cleared, ahead = 3) {
  * open after that many cleared levels (both modes), and the rest are bought with coins.
  */
 export const PIECES = [
-  { id: "bunny", name: "Ay Tavşanı", price: 0, sprite: BUNNY },
+  { id: "bunny", name: "Ay Tavşanı", price: 0, sprite: BUNNY, face: true },
   { id: "star", name: "Yıldız", price: 0, sprite: STAR },
   // gifts: open after clearing this many levels (both modes count)
   { id: "moon", name: "Hilal", price: 0, unlock: 3, sprite: MOON },
   { id: "butterfly", name: "Kelebek", price: 0, unlock: 5, sprite: BUTTERFLY },
-  { id: "cat", name: "Lila Kedi", price: 0, unlock: 8, sprite: CAT },
+  { id: "cat", name: "Lila Kedi", price: 0, unlock: 8, sprite: CAT, face: true },
   { id: "gift", name: "Hediye Kutusu", price: 0, unlock: 12, sprite: GIFT },
-  { id: "sun", name: "Güneş", price: 0, unlock: 15, sprite: SUN },
+  { id: "sun", name: "Güneş", price: 0, unlock: 15, sprite: SUN, face: true },
   { id: "lollipop", name: "Lolipop", price: 0, unlock: 20, sprite: LOLLIPOP },
   { id: "planet", name: "Gezegen", price: 0, unlock: 25, sprite: PLANET },
   { id: "shootingstar", name: "Kayan Yıldız", price: 0, unlock: 30, sprite: SHOOTING_STAR },
   { id: "bow", name: "Kurdele", price: 0, unlock: 35, sprite: STICKER_SPRITES.bow },
   { id: "icecream", name: "Dondurma", price: 0, unlock: 42, sprite: ICECREAM },
   { id: "crown", name: "Taç", price: 0, unlock: 50, sprite: CROWN },
-  { id: "teddy", name: "Ayıcık", price: 0, unlock: 60, sprite: TEDDY },
+  { id: "teddy", name: "Ayıcık", price: 0, unlock: 60, sprite: TEDDY, face: true },
   { id: "snowflake", name: "Kar Tanesi", price: 0, unlock: 70, sprite: SNOWFLAKE },
-  { id: "moonbunny", name: "Ay Prensesi", price: 0, unlock: 80, sprite: STICKER_SPRITES.moonbunny },
+  { id: "moonbunny", name: "Ay Prensesi", price: 0, unlock: 80, sprite: STICKER_SPRITES.moonbunny, face: [[11, 8]] },
   { id: "shell", name: "Deniz Kabuğu", price: 0, unlock: 95, sprite: SHELL },
   { id: "wand", name: "Sihirli Asa", price: 0, unlock: 110, sprite: WAND },
-  { id: "owl", name: "Bilge Baykuş", price: 0, unlock: 130, sprite: OWL },
+  { id: "owl", name: "Bilge Baykuş", price: 0, unlock: 130, sprite: OWL, face: true },
   { id: "sunflower", name: "Ayçiçeği", price: 0, unlock: 150, sprite: SUNFLOWER },
   { id: "gemheart", name: "Elmas Kalp", price: 0, unlock: 170, sprite: GEM_HEART },
   { id: "tiara", name: "Prenses Tacı", price: 0, unlock: 190, sprite: TIARA },
   { id: "sakura", name: "Sakura", price: 0, unlock: 205, sprite: SAKURA },
-  { id: "penguin", name: "Penguen", price: 0, unlock: 220, sprite: PENGUIN },
+  { id: "penguin", name: "Penguen", price: 0, unlock: 220, sprite: PENGUIN, face: true },
   { id: "letter", name: "Aşk Mektubu", price: 0, unlock: 235, sprite: LOVE_LETTER },
-  { id: "raincloud", name: "Yağmur Bulutu", price: 0, unlock: 250, sprite: RAIN_CLOUD },
+  { id: "raincloud", name: "Yağmur Bulutu", price: 0, unlock: 250, sprite: RAIN_CLOUD, face: true },
   { id: "cake", name: "Pasta Dilimi", price: 0, unlock: 265, sprite: CAKE },
   { id: "nightcat", name: "Gece Kedisi", price: 0, unlock: 285, sprite: NIGHT_CAT },
   { id: "starjar", name: "Yıldız Kavanozu", price: 0, unlock: 305, sprite: STAR_JAR },
@@ -1224,54 +1224,144 @@ export const PIECES = [
   { id: "cherry", name: "Kiraz", price: 50, sprite: CHERRY },
   { id: "cupcake", name: "Kek", price: 60, sprite: STICKER_SPRITES.cupcake },
   { id: "donut", name: "Donut", price: 60, sprite: DONUT },
-  { id: "strawberrymilk", name: "Çilekli Süt", price: 65, sprite: STRAWBERRY_MILK },
+  { id: "strawberrymilk", name: "Çilekli Süt", price: 65, sprite: STRAWBERRY_MILK, face: true },
   { id: "tulip", name: "Lale", price: 70, sprite: TULIP },
   { id: "macaron", name: "Makaron", price: 75, sprite: MACARON },
   { id: "mushroom", name: "Mantar", price: 80, sprite: STICKER_SPRITES.mushroom },
   { id: "watermelon", name: "Karpuz", price: 85, sprite: WATERMELON },
-  { id: "duck", name: "Yavru Ördek", price: 90, sprite: DUCK },
-  { id: "chick", name: "Civciv", price: 95, sprite: CHICK },
-  { id: "cloudpal", name: "Bulut Dostu", price: 100, sprite: STICKER_SPRITES.cloudpal },
+  { id: "duck", name: "Yavru Ördek", price: 90, sprite: DUCK, face: [[5, 4]] },
+  { id: "chick", name: "Civciv", price: 95, sprite: CHICK, face: true },
+  { id: "cloudpal", name: "Bulut Dostu", price: 100, sprite: STICKER_SPRITES.cloudpal, face: true },
   { id: "ladybug", name: "Uğur Böceği", price: 105, sprite: LADYBUG },
-  { id: "frog", name: "Kurbağacık", price: 110, sprite: FROG },
+  { id: "frog", name: "Kurbağacık", price: 110, sprite: FROG, face: true },
   { id: "pineapple", name: "Ananas", price: 115, sprite: PINEAPPLE },
-  { id: "ghost", name: "Hayaletçik", price: 120, sprite: GHOST },
-  { id: "boba", name: "Boba Çayı", price: 125, sprite: BOBA },
+  { id: "ghost", name: "Hayaletçik", price: 120, sprite: GHOST, face: true },
+  { id: "boba", name: "Boba Çayı", price: 125, sprite: BOBA, face: true },
   { id: "teacup", name: "Çay Fincanı", price: 130, sprite: STICKER_SPRITES.teacup },
-  { id: "hamster", name: "Hamster", price: 135, sprite: HAMSTER },
+  { id: "hamster", name: "Hamster", price: 135, sprite: HAMSTER, face: true },
   { id: "bee", name: "Bal Arısı", price: 140, sprite: BEE },
-  { id: "hedgehog", name: "Kirpi", price: 145, sprite: HEDGEHOG },
+  { id: "hedgehog", name: "Kirpi", price: 145, sprite: HEDGEHOG, face: [[4, 9]] },
   { id: "crystal", name: "Kristal Küre", price: 150, sprite: STICKER_SPRITES.crystal },
-  { id: "seal", name: "Yavru Fok", price: 155, sprite: SEAL },
+  { id: "seal", name: "Yavru Fok", price: 155, sprite: SEAL, face: true },
   { id: "avocado", name: "Avokado", price: 160, sprite: AVOCADO },
   { id: "cactus", name: "Kaktüs", price: 170, sprite: CACTUS },
-  { id: "turtle", name: "Kaplumbağa", price: 175, sprite: TURTLE },
+  { id: "turtle", name: "Kaplumbağa", price: 175, sprite: TURTLE, face: [[2, 7]] },
   { id: "gem", name: "Elmas", price: 180, sprite: GEM },
   { id: "panda", name: "Panda", price: 190, sprite: PANDA },
   { id: "rainbow", name: "Gökkuşağı", price: 200, sprite: STICKER_SPRITES.rainbow },
-  { id: "fox", name: "Tilki", price: 210, sprite: FOX },
-  { id: "octopus", name: "Ahtapot", price: 220, sprite: OCTOPUS },
-  { id: "koala", name: "Koala", price: 240, sprite: KOALA },
-  { id: "shiba", name: "Shiba", price: 260, sprite: SHIBA },
+  { id: "fox", name: "Tilki", price: 210, sprite: FOX, face: true },
+  { id: "octopus", name: "Ahtapot", price: 220, sprite: OCTOPUS, face: true },
+  { id: "koala", name: "Koala", price: 240, sprite: KOALA, face: true },
+  { id: "shiba", name: "Shiba", price: 260, sprite: SHIBA, face: true },
   // premium pieces: open after watching this many rewarded ads
   { id: "rainbowheart", name: "Gökkuşağı Kalp", price: 0, ads: 1, sprite: RAINBOW_HEART },
-  { id: "goldbunny", name: "Altın Tavşan", price: 0, ads: 1, sprite: recolor(BUNNY, { w: "y", p: "a" }) },
+  { id: "goldbunny", name: "Altın Tavşan", price: 0, ads: 1, sprite: recolor(BUNNY, { w: "y", p: "a" }), face: true },
   { id: "angelheart", name: "Melek Kalp", price: 0, ads: 1, sprite: ANGEL_HEART },
-  { id: "cottoncandy", name: "Pamuk Şeker", price: 0, ads: 1, sprite: COTTON_CANDY },
-  { id: "crystalcat", name: "Kristal Kedi", price: 0, ads: 2, sprite: recolor(CAT, { l: "b", p: "w" }) },
-  { id: "unicorn", name: "Tek Boynuzlu At", price: 0, ads: 2, sprite: UNICORN },
+  { id: "cottoncandy", name: "Pamuk Şeker", price: 0, ads: 1, sprite: COTTON_CANDY, face: true },
+  { id: "crystalcat", name: "Kristal Kedi", price: 0, ads: 2, sprite: recolor(CAT, { l: "b", p: "w" }), face: true },
+  { id: "unicorn", name: "Tek Boynuzlu At", price: 0, ads: 2, sprite: UNICORN, face: [[8, 7]] },
   { id: "mermaid", name: "Deniz Kızı", price: 0, ads: 2, sprite: MERMAID_TAIL },
-  { id: "starwhale", name: "Yıldız Balina", price: 0, ads: 2, sprite: STAR_WHALE },
-  { id: "astrobunny", name: "Astronot Tavşan", price: 0, ads: 2, sprite: ASTRO_BUNNY },
-  { id: "dragon", name: "Bebek Ejderha", price: 0, ads: 3, sprite: BABY_DRAGON },
+  { id: "starwhale", name: "Yıldız Balina", price: 0, ads: 2, sprite: STAR_WHALE, face: [[12, 9]] },
+  { id: "astrobunny", name: "Astronot Tavşan", price: 0, ads: 2, sprite: ASTRO_BUNNY, face: true },
+  { id: "dragon", name: "Bebek Ejderha", price: 0, ads: 3, sprite: BABY_DRAGON, face: true },
   { id: "fairy", name: "Ay Perisi", price: 0, ads: 3, sprite: FAIRY },
-  { id: "pinkteddy", name: "Pembe Ayıcık", price: 0, ads: 3, sprite: recolor(TEDDY, { k: "p", c: "w", p: "P" }) },
-  { id: "moonfox", name: "Ay Tilkisi", price: 0, ads: 3, sprite: MOON_FOX },
-  { id: "phoenix", name: "Anka Kuşu", price: 0, ads: 3, sprite: PHOENIX },
+  { id: "pinkteddy", name: "Pembe Ayıcık", price: 0, ads: 3, sprite: recolor(TEDDY, { k: "p", c: "w", p: "P" }), face: true },
+  { id: "moonfox", name: "Ay Tilkisi", price: 0, ads: 3, sprite: MOON_FOX, face: true },
+  { id: "phoenix", name: "Anka Kuşu", price: 0, ads: 3, sprite: PHOENIX, face: true },
 ];
 
 /** Finds a piece by id, including the bot's pieces ("bot-N"). */
 export function findPiece(id) {
   const m = /^bot-(\d+)$/.exec(id || "");
   return m ? botPiece(+m[1]) : PIECES.find((p) => p.id === id);
+}
+
+// =====================================================================
+// Happy faces: when a piece is placed right it closes its eyes in a smile (^ ^) and blushes.
+// The eyes are found in the drawing itself (a matching pair of small dark spots inside the shape),
+// so every piece with a face gets one, the bot's pieces too. Pieces without a face return null.
+// =====================================================================
+const EYE_KEYS = new Set(["o", "n"]);
+const happyCache = new WeakMap();
+
+export function happyFace(sprite, face = true) {
+  if (!face) return null;
+  if (happyCache.has(sprite)) return happyCache.get(sprite);
+  const { w, h } = sprite, px = sprite.px.slice();
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : px[y * w + x]);
+  const inner = (x, y) => EYE_KEYS.has(at(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => at(x + dx, y + dy));
+  // small dark spots inside the shape
+  const seen = new Set(), spots = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (seen.has(y * w + x) || !inner(x, y)) continue;
+      const cells = [], todo = [[x, y]];
+      seen.add(y * w + x);
+      while (todo.length) {
+        const [cx, cy] = todo.pop();
+        cells.push([cx, cy]);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy;
+          if (!seen.has(ny * w + nx) && inner(nx, ny) && at(nx, ny) === at(x, y)) {
+            seen.add(ny * w + nx);
+            todo.push([nx, ny]);
+          }
+        }
+      }
+      const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]);
+      const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), cells, key: at(x, y) };
+      if (box.x1 - box.x0 < 2 && box.y1 - box.y0 < 2 && cells.length === (box.x1 - box.x0 + 1) * (box.y1 - box.y0 + 1)) spots.push(box);
+    }
+  // the eyes: given spots (side views have one eye), or pairs of same-shaped spots side by side, top first
+  let tries;
+  if (Array.isArray(face)) {
+    const eyes = face.map(([x, y]) => spots.find((b) => b.cells.some(([cx, cy]) => cx === x && cy === y)));
+    tries = eyes.every(Boolean) ? [eyes] : [];
+  } else {
+    tries = [];
+    for (let a = 0; a < spots.length; a++)
+      for (let b = a + 1; b < spots.length; b++) {
+        const [L, R] = spots[a].x0 < spots[b].x0 ? [spots[a], spots[b]] : [spots[b], spots[a]];
+        const same = L.y0 === R.y0 && L.y1 === R.y1 && L.x1 - L.x0 === R.x1 - R.x0 && L.key === R.key;
+        if (same && R.x0 - L.x1 >= 3 && L.y0 <= h * 0.75) tries.push([L, R]);
+      }
+    tries.sort((p, q) => p[0].y0 - q[0].y0);
+  }
+  for (const eyes of tries) {
+    const out = closeEyes(sprite, eyes);
+    if (out) {
+      happyCache.set(sprite, out);
+      return out;
+    }
+  }
+  happyCache.set(sprite, null);
+  return null;
+}
+
+/** Turns the given eyes into smiling closed eyes with a blush; null if they do not fit the drawing. */
+function closeEyes(sprite, eyes) {
+  const { w, h } = sprite, px = sprite.px.slice();
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : px[y * w + x]);
+  for (const eye of eyes) {
+    // the colour around the eye
+    const count = {};
+    for (let y = eye.y0 - 1; y <= eye.y1 + 1; y++)
+      for (let x = eye.x0 - 1; x <= eye.x1 + 1; x++) {
+        const k = at(x, y);
+        if (k && !EYE_KEYS.has(k)) count[k] = (count[k] || 0) + 1;
+      }
+    const fill = Object.keys(count).sort((p, q) => count[q] - count[p])[0];
+    if (!fill) return null;
+    for (const [x, y] of eye.cells) px[y * w + x] = fill;
+    // a smiling closed eye: ^ over the eye's place
+    const arch = [[eye.x0 - 1, eye.y0 + 1], ...Array.from({ length: eye.x1 - eye.x0 + 1 }, (_, k) => [eye.x0 + k, eye.y0]), [eye.x1 + 1, eye.y0 + 1]];
+    if (arch.some(([x, y]) => !at(x, y) || (at(x, y) === "o" && !eye.cells.some(([cx, cy]) => cx === x && cy === y)))) return null;
+    for (const [x, y] of arch) px[y * w + x] = eye.key;
+    // a little blush under the outer end of the eye, only on plain skin
+    const by = eye.y0 + 2, blush = ["p", "8", "P", "q", "r", "s", "9"].includes(fill) ? "P" : "p";
+    const sides = eyes.length === 1 ? [eye.x0 - 1, eye.x1 + 1] : [eye === eyes[0] ? eye.x0 - 1 : eye.x1 + 1];
+    const side = sides.find((x) => at(x, by) === fill);
+    if (side !== undefined && fill !== "P" && fill !== "r") px[by * w + side] = blush;
+  }
+  return { w, h, px };
 }
