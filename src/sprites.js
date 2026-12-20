@@ -297,6 +297,14 @@ export function fromRows(rows) {
   if (rows.some((r) => r.length !== w)) throw new Error("ragged sprite");
   return { w, h, px: rows.join("").split("").map((k) => (k === "." ? null : k)) };
 }
+/** Fill-only rows ("." is empty), outlined automatically like make(): for pieces drawn pixel by pixel. */
+function drawn(rows) {
+  if (rows.some((r) => r.length !== rows[0].length)) throw new Error("ragged sprite");
+  return make(rows[0].length, rows.length, (x, y) => {
+    const k = rows[Math.floor(y)][Math.floor(x)];
+    return k === "." ? null : k;
+  }, { shine: false });
+}
 
 const BUNNY = fromRows([
   "...oooo..oooo...",
@@ -786,32 +794,63 @@ const BABY_DRAGON = make(M, M, (x, y) => {
   if (inEllipse(x, y, 4.2, 8.6, 0.8, 0.5) || inEllipse(x, y, 11.8, 8.6, 0.8, 0.5)) return "p";
   return x > 11 ? "G" : "g";
 }, { shine: false });
-const MERMAID_TAIL = make(M, M, (x, y) => {
-  if (inPolygon(x, y, [[8, 10.4], [1.6, 14.6], [5, 15.2], [8, 12.8]]) || inPolygon(x, y, [[8, 10.4], [14.4, 14.6], [11, 15.2], [8, 12.8]]))
-    return x < 4 || x > 12 ? "L" : "l";
-  if (!inPolygon(x, y, [[5.4, 1.2], [10.6, 1.2], [11, 5.6], [9.8, 9.6], [8.6, 11.4], [7.4, 11.4], [6.2, 9.6], [5, 5.6]])) return null;
-  if (y < 2.8) return "p";
-  return (fl(x) + fl(y / 1.5)) % 2 ? "t" : x > 9 ? "T" : "b";
-});
-const RAINBOW_HEART = make(M, M, (x, y) => {
-  const on = inCircle(x, y, 5, 5.4, 3.4) || inCircle(x, y, 11, 5.4, 3.4) || inPolygon(x, y, [[1.7, 6.4], [14.3, 6.4], [8, 14.8]]);
-  if (!on) return null;
-  return ["r", "r", "a", "a", "y", "y", "g", "g", "b", "b", "l", "l", "L", "L", "L", "L"][fl(y)] || "l";
-});
-const FAIRY = make(M, M, (x, y) => {
-  if (inPolygon(x, y, starPts(13.4, 2.6, 2.2, 0.9))) return "y";
-  if (line(x, y, 11.4, 9, 13.2, 3.8, 0.45)) return "Y";
-  if (inEllipse(x, y, 3.8, 7.4, 2.6, 3.2) || inEllipse(x, y, 4.6, 12, 2, 2)) return "b";
-  if (inEllipse(x, y, 12.2, 7.4, 2.2, 2.8) && x > 10.6) return "b";
-  if (inCircle(x, y, 8, 5, 3.2)) {
-    if (y < 4 || x < 5.6 || (x > 10.4 && y < 6)) return "a";
-    if (inCircle(x, y, 7, 5.4, 0.45) || inCircle(x, y, 9, 5.4, 0.45)) return "o";
-    if (inEllipse(x, y, 6.2, 6.4, 0.6, 0.4) || inEllipse(x, y, 9.8, 6.4, 0.6, 0.4)) return "p";
-    return "c";
-  }
-  if (inPolygon(x, y, [[8, 7.8], [12.4, 15], [3.6, 15]])) return y > 13.4 ? "P" : "p";
-  return null;
-}, { shine: false });
+// a little mermaid: pink hair with a shell clip, shell top and a teal tail that curls into a lilac fin
+const MERMAID_TAIL = drawn([
+  "................",
+  ".....pppppp.....",
+  "....pppppppp....",
+  "...pyyppppPpp...",
+  "...pPccccccPp...",
+  "...pcoccccocp...",
+  "...pcoccccocp...",
+  "...pqccPPccqp...",
+  "..ppPccccccPpp..",
+  "..pPp.cccc.pPp..",
+  "..pp.lLccLl.pp..",
+  ".....ttttTt.....",
+  ".....tTtttTt.ll.",
+  "......tttTttlLl.",
+  "........tTtlLl..",
+  "................",
+]);
+// rainbow bands, two rows each, with a gloss on the left lobe
+const RAINBOW_HEART = drawn([
+  "................",
+  "................",
+  "..rrrr....rrrr..",
+  ".rrwrrr..rrrrrr.",
+  ".awaaaaaaaaaaaa.",
+  ".aaaaaaaaaaaaaa.",
+  ".yyyyyyyyyyyyyy.",
+  "..yyyyyyyyyyyy..",
+  "...gggggggggg...",
+  "....gggggggg....",
+  ".....bbbbbb.....",
+  "......bbbb......",
+  ".......ll.......",
+  "................",
+  "................",
+  "................",
+]);
+// the moon fairy: lilac hair, light blue wings either side of a pink dress, and a sparkle
+const FAIRY = drawn([
+  "................",
+  ".....lllll...y..",
+  "....lllllll.yyy.",
+  "...llLllLlll.y..",
+  "...lLccccccLl...",
+  "...lcoccccocl...",
+  "...lcoccccocl...",
+  "...lqccPPccql...",
+  ".ii.lccccccl.ii.",
+  "ihhi.llppll.ihhi",
+  "ihhhi.pppp.ihhhi",
+  ".ihhi.pPpp.ihhi.",
+  "..ii.ppPPpp.ii..",
+  ".....pPPPPp.....",
+  "....PPPPPPPP....",
+  "................",
+]);
 
 
 // =====================================================================
@@ -1182,6 +1221,61 @@ export function botPiecesFor(cleared, ahead = 3) {
  * Pieces the player can put on the board. Free ones are owned from the start, `unlock` ones
  * open after that many cleared levels (both modes), and the rest are bought with coins.
  */
+/** The player's mark on the moon board: a chunky white pixel cross with an outline, like a little sticker. */
+export const MARK_X = drawn([
+  "...........",
+  ".ww.....ww.",
+  ".www...www.",
+  "..www.www..",
+  "...wwwww...",
+  "....www....",
+  "...wwwww...",
+  "..www.www..",
+  ".www...www.",
+  ".ww.....ww.",
+  "...........",
+]);
+// the moon princess: a white bunny with a little gold crown between her ears
+const MOON_PRINCESS = drawn([
+  "................",
+  "..www......www..",
+  "..wpw.y..y.wpw..",
+  "..wpw.yrry.wpw..",
+  "..wpw.YYYY.wpw..",
+  "..wwwwwwwwwwwd..",
+  ".wwwwwwwwwwwwwd.",
+  ".wwwwwwwwwwwwwd.",
+  ".wwwwowwwwowwwd.",
+  ".wwwwowwwwowwwd.",
+  ".wwpwwwoowwwpwd.",
+  ".wwwwwwwwwwwwwd.",
+  "..wwwwwwwwwwwd..",
+  "...dwwwwwwwwd...",
+  "................",
+  "................",
+]);
+/** A copy of a sprite with some pixels changed: [x, y, key] (key null clears the pixel). */
+function edit(sprite, changes) {
+  const px = sprite.px.slice();
+  for (const [x, y, k] of changes) px[y * sprite.w + x] = k;
+  return { w: sprite.w, h: sprite.h, px };
+}
+// the panda's eyes sit in its dark patches and the night cat's are yellow, so their smiles are drawn by hand
+const PANDA_HAPPY = edit(PANDA, [
+  // each dark patch grows round its eye and holds a white ^ (the left side, mirrored for the right)
+  ...[
+    [2, 6, "n"], [3, 6, "n"], [4, 6, "n"],
+    [1, 7, "n"], [2, 7, "n"], [3, 7, "w"], [4, 7, "n"], [5, 7, "n"],
+    [1, 8, "n"], [2, 8, "w"], [3, 8, "n"], [4, 8, "w"], [5, 8, "n"],
+    [2, 9, "n"], [3, 9, "n"], [4, 9, "n"],
+    [2, 10, "p"], [3, 10, "p"],
+  ].flatMap(([x, y, k]) => [[x, y, k], [15 - x, y, k]]),
+]);
+const NIGHT_CAT_HAPPY = edit(NIGHT_CAT, [
+  [5, 7, "n"], [5, 8, "n"], [5, 9, "n"], [6, 8, "n"], [10, 7, "n"], [10, 8, "n"], [10, 9, "n"], [9, 8, "n"],
+  [4, 9, "y"], [5, 8, "y"], [6, 9, "y"], [9, 9, "y"], [10, 8, "y"], [11, 9, "y"], // yellow closed eyes: ^ ^
+  [3, 10, "p"], [12, 10, "p"], // blush
+]);
 export const PIECES = [
   { id: "bunny", name: "Ay Tavşanı", price: 0, sprite: BUNNY, face: true },
   { id: "star", name: "Yıldız", price: 0, sprite: STAR },
@@ -1199,7 +1293,7 @@ export const PIECES = [
   { id: "crown", name: "Taç", price: 0, unlock: 50, sprite: CROWN },
   { id: "teddy", name: "Ayıcık", price: 0, unlock: 60, sprite: TEDDY, face: true },
   { id: "snowflake", name: "Kar Tanesi", price: 0, unlock: 70, sprite: SNOWFLAKE },
-  { id: "moonbunny", name: "Ay Prensesi", price: 0, unlock: 80, sprite: STICKER_SPRITES.moonbunny, face: [[11, 8]] },
+  { id: "moonbunny", name: "Ay Prensesi", price: 0, unlock: 80, sprite: MOON_PRINCESS, face: true },
   { id: "shell", name: "Deniz Kabuğu", price: 0, unlock: 95, sprite: SHELL },
   { id: "wand", name: "Sihirli Asa", price: 0, unlock: 110, sprite: WAND },
   { id: "owl", name: "Bilge Baykuş", price: 0, unlock: 130, sprite: OWL, face: true },
@@ -1211,7 +1305,7 @@ export const PIECES = [
   { id: "letter", name: "Aşk Mektubu", price: 0, unlock: 235, sprite: LOVE_LETTER },
   { id: "raincloud", name: "Yağmur Bulutu", price: 0, unlock: 250, sprite: RAIN_CLOUD, face: true },
   { id: "cake", name: "Pasta Dilimi", price: 0, unlock: 265, sprite: CAKE },
-  { id: "nightcat", name: "Gece Kedisi", price: 0, unlock: 285, sprite: NIGHT_CAT },
+  { id: "nightcat", name: "Gece Kedisi", price: 0, unlock: 285, sprite: NIGHT_CAT, happy: NIGHT_CAT_HAPPY },
   { id: "starjar", name: "Yıldız Kavanozu", price: 0, unlock: 305, sprite: STAR_JAR },
   { id: "shards", name: "Kristaller", price: 0, unlock: 325, sprite: CRYSTAL_SHARDS },
   { id: "spellbook", name: "Büyü Kitabı", price: 0, unlock: 350, sprite: SPELL_BOOK },
@@ -1247,7 +1341,7 @@ export const PIECES = [
   { id: "cactus", name: "Kaktüs", price: 170, sprite: CACTUS },
   { id: "turtle", name: "Kaplumbağa", price: 175, sprite: TURTLE, face: [[2, 7]] },
   { id: "gem", name: "Elmas", price: 180, sprite: GEM },
-  { id: "panda", name: "Panda", price: 190, sprite: PANDA },
+  { id: "panda", name: "Panda", price: 190, sprite: PANDA, happy: PANDA_HAPPY },
   { id: "rainbow", name: "Gökkuşağı", price: 200, sprite: STICKER_SPRITES.rainbow },
   { id: "fox", name: "Tilki", price: 210, sprite: FOX, face: true },
   { id: "octopus", name: "Ahtapot", price: 220, sprite: OCTOPUS, face: true },
@@ -1260,11 +1354,11 @@ export const PIECES = [
   { id: "cottoncandy", name: "Pamuk Şeker", price: 0, ads: 1, sprite: COTTON_CANDY, face: true },
   { id: "crystalcat", name: "Kristal Kedi", price: 0, ads: 2, sprite: recolor(CAT, { l: "b", p: "w" }), face: true },
   { id: "unicorn", name: "Tek Boynuzlu At", price: 0, ads: 2, sprite: UNICORN, face: [[8, 7]] },
-  { id: "mermaid", name: "Deniz Kızı", price: 0, ads: 2, sprite: MERMAID_TAIL },
+  { id: "mermaid", name: "Deniz Kızı", price: 0, ads: 2, sprite: MERMAID_TAIL, face: true },
   { id: "starwhale", name: "Yıldız Balina", price: 0, ads: 2, sprite: STAR_WHALE, face: [[12, 9]] },
   { id: "astrobunny", name: "Astronot Tavşan", price: 0, ads: 2, sprite: ASTRO_BUNNY, face: true },
   { id: "dragon", name: "Bebek Ejderha", price: 0, ads: 3, sprite: BABY_DRAGON, face: true },
-  { id: "fairy", name: "Ay Perisi", price: 0, ads: 3, sprite: FAIRY },
+  { id: "fairy", name: "Ay Perisi", price: 0, ads: 3, sprite: FAIRY, face: true },
   { id: "pinkteddy", name: "Pembe Ayıcık", price: 0, ads: 3, sprite: recolor(TEDDY, { k: "p", c: "w", p: "P" }), face: true },
   { id: "moonfox", name: "Ay Tilkisi", price: 0, ads: 3, sprite: MOON_FOX, face: true },
   { id: "phoenix", name: "Anka Kuşu", price: 0, ads: 3, sprite: PHOENIX, face: true },
@@ -1364,4 +1458,9 @@ function closeEyes(sprite, eyes) {
     if (side !== undefined && fill !== "P" && fill !== "r") px[by * w + side] = blush;
   }
   return { w, h, px };
+}
+
+/** The piece's smiling face: drawn by hand (happy), found in the drawing (face), or null for faceless pieces. */
+export function happyOf(piece) {
+  return piece.happy || (piece.face ? happyFace(piece.sprite, piece.face) : null);
 }

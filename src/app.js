@@ -6,7 +6,7 @@ import {
   adViews, addAdView, isBotLevel, setNumbers, upgradeSave,
 } from "./levels.js";
 import { adsAvailable, initAds, showRewarded } from "./ads.js";
-import { BOT_FACE, COIN, HERO, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, botPiecesFor, findPiece, happyFace, toDataURL } from "./sprites.js";
+import { BOT_FACE, COIN, HERO, MARK_X, PIECES, STICKER_SPRITES, SYMBOLS, SYMBOL_NAMES, botPiecesFor, findPiece, happyOf, toDataURL } from "./sprites.js";
 import { play, setSound } from "./audio.js";
 import { R_LEVEL_COUNT, R_WORLDS, isRegionUnlocked, regionLevel, rWorldOf } from "./regions.js";
 
@@ -27,6 +27,8 @@ IMG.star = IMG.sym[1];
 // 1 sprite pixel = 1 image pixel; shown at an integer multiple of device pixels so every pixel is the same size
 IMG.raw = SYMBOLS.map((s) => toDataURL(s, 1));
 IMG.botFace = toDataURL(BOT_FACE, 1);
+IMG.x = toDataURL(MARK_X, 1);
+const XMARK = `<img class="x-inline" src="${IMG.x}" alt="çarpı" />`;
 const pieceImgs = new Map();
 /** 1:1 image of a piece (made on first use, so the bot's endless pieces cost nothing up front). */
 function pieceImg(p) {
@@ -37,7 +39,7 @@ const happyImgs = new Map();
 /** The piece smiling with closed eyes (see happyFace), or null for pieces without a face. */
 function pieceHappyImg(p) {
   if (!happyImgs.has(p.id)) {
-    const face = p.face ? happyFace(p.sprite, p.face) : null;
+    const face = happyOf(p);
     happyImgs.set(p.id, face ? toDataURL(face, 1) : null);
   }
   return happyImgs.get(p.id);
@@ -881,13 +883,13 @@ function renderRCell(i) {
   const s = R.state[i];
   const p = pieceOf(save.piece);
   cell.innerHTML = s === "moon" ? `<img class="piece" src="${pieceImg(p)}" data-px="16" data-frac="0.84" alt="${p.name}" />`
-    : s === "x" ? `<span class="x">✕</span>` : "";
-  if (s === "moon") fitPixels(cell);
+    : s === "x" ? `<img class="x" src="${IMG.x}" data-px="11" data-frac="0.44" alt="çarpı" />` : "";
+  if (s) fitPixels(cell);
 }
 
 function setHelp() {
   const name = pieceOf(save.piece).name.toLocaleLowerCase("tr");
-  $("#rhelp").textContent = R && R.placeMode ? `Tek dokunuş açık: dokunduğun yere ${name} konur` : `Dokun: ✕ işaretle · Çift dokun: ${name} koy`;
+  $("#rhelp").innerHTML = R && R.placeMode ? `Tek dokunuş açık: dokunduğun yere ${name} konur` : `Dokun: ${XMARK} koy · Çift dokun: ${name} koy`;
 }
 
 function renderPieceTool() {
@@ -1138,6 +1140,8 @@ function toggleX(i) {
   if (R.state[i] === "moon") return;
   R.state[i] = R.state[i] ? "" : "x";
   renderRCell(i);
+  // a new cross pops in; one taken away just goes
+  $(`#rboard .rcell[data-i="${i}"] img.x`)?.classList.add("new");
   play("tap");
 }
 
@@ -1187,7 +1191,7 @@ $("#rboard").addEventListener("click", (e) => {
     placeMoon(i);
     return;
   }
-  // double tap: the first tap already toggled ✕, so undo it and place the bunny
+  // double tap: the first tap already toggled the cross, so undo it and place the bunny
   if (R.lastTap.i === i && now - R.lastTap.t < 320) {
     if (R.state[i] !== "moon") R.state[i] = "";
     R.lastTap = { i: -1, t: 0 };

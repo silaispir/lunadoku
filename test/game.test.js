@@ -195,6 +195,15 @@ test("pieces with a face smile when placed right: closed happy eyes, nothing els
     h.px.forEach((k, i) => assert.equal(!k, !p.sprite.px[i]));
   }
   assert.equal(happyFace(PIECES.find((p) => p.id === "star").sprite, undefined), null);
+  // the panda and the night cat have hand-drawn smiles of the same size as their usual face
+  const { happyOf } = await import("../src/sprites.js");
+  for (const id of ["panda", "nightcat"]) {
+    const p = PIECES.find((q) => q.id === id), h = happyOf(p);
+    assert.ok(h && h !== p.sprite, `${id} smiles`);
+    assert.equal(h.px.length, p.sprite.px.length);
+    h.px.forEach((k, i) => assert.equal(!k, !p.sprite.px[i]));
+  }
+  assert.equal(happyOf(PIECES.find((p) => p.id === "star")), null);
   // the bot's animals smile too
   const botAnimal = [...Array(60)].map((_, k) => botPiece(k)).find((p) => p.face && happyFace(p.sprite, p.face));
   assert.ok(botAnimal);

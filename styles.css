@@ -237,8 +237,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   width: 100%; height: 100%; background: #5c409e40; gap: 1px;
 }
 .rcell { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
-.rcell .x { font-size: calc(170px / var(--n)); color: #5c409e88; font-weight: 700; line-height: 1; }
-.rcell.auto .x { color: #5c409e33; }
 .rcell img { width: 86%; height: 86%; }
 .rcell.pop img { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
 .rcell.wrong { animation: shake .4s; background: #ff8fa8 !important; }
@@ -257,7 +255,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* crisp pixels: pieces get integer-multiple sizes from JS */
 .rcell img.piece { width: auto; height: auto; image-rendering: pixelated; }
-.rcell .x { font-size: calc(150px / var(--n)); color: #5c409e99; }
+/* the player's cross: a white pixel sticker (MARK_X), sized like the pieces, a little see-through */
+.rcell img.x { width: auto; height: auto; image-rendering: pixelated; opacity: .82; }
+.rcell img.x.new { animation: x-pop .26s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes x-pop { from { transform: scale(.3) rotate(-25deg); opacity: 0; } }
+.x-inline { width: 1em; height: 1em; image-rendering: pixelated; vertical-align: -.15em; }
 
 .piece-tool img { width: 32px; height: 32px; image-rendering: pixelated; }
 /* only the list of pieces scrolls: the buy bar and "Tamam" stay in view */
