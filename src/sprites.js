@@ -1235,23 +1235,23 @@ export const MARK_X = drawn([
   ".ww.....ww.",
   "...........",
 ]);
-// the moon princess: a white bunny with a little gold crown between her ears
+// the moon princess: long golden hair, a gold crown with a blue gem and a night-blue gown with little gold stars
 const MOON_PRINCESS = drawn([
   "................",
-  "..www......www..",
-  "..wpw.y..y.wpw..",
-  "..wpw.yrry.wpw..",
-  "..wpw.YYYY.wpw..",
-  "..wwwwwwwwwwwd..",
-  ".wwwwwwwwwwwwwd.",
-  ".wwwwwwwwwwwwwd.",
-  ".wwwwowwwwowwwd.",
-  ".wwwwowwwwowwwd.",
-  ".wwpwwwoowwwpwd.",
-  ".wwwwwwwwwwwwwd.",
-  "..wwwwwwwwwwwd..",
-  "...dwwwwwwwwd...",
-  "................",
+  ".....y.yy.y.....",
+  ".....yybbyy.....",
+  "....oooooooo....",
+  "...yyyyyyyyyy...",
+  "..yyYYccccYYyy..",
+  "..yYcoccccocYy..",
+  "..yYcoccccocYy..",
+  "..yYqccPPccqYy..",
+  "..yyYYccccYYyy..",
+  "..yyy.bBBb.yyy..",
+  "..Yyy.bBBb.yyY..",
+  "..YY.bbBBbb.YY..",
+  "....bbbyBbbb....",
+  "...bybbBBbbyb...",
   "................",
 ]);
 /** A copy of a sprite with some pixels changed: [x, y, key] (key null clears the pixel). */
